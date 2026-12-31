@@ -8,6 +8,8 @@ npm start
 ```
 Then open http://localhost:4200. Use `npm run build` to build it into dist/hermescloud, and `npm test` to run the tests.
 
+`npm run deploy` builds it and publishes it to https://realtristan.github.io/hermes.
+
 ## Documentation
 - API
 - Request, Response, etc.

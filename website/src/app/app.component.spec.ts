@@ -23,6 +23,6 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h2')?.textContent).toContain('Full-text cache framework written in Go.');
+    expect(compiled.querySelector('h1')?.textContent).toContain('Full-text cache framework written in Go.');
   });
 });

@@ -6,7 +6,8 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "deploy": "ng build --base-href https://realtristan.github.io/hermes/ && angular-cli-ghpages --dir=dist/hermescloud"
   },
   "private": true,
   "dependencies": {
