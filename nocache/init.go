@@ -10,21 +10,16 @@ import (
 // This function is thread safe.
 func InitWithMapSlice(data []map[string]any, minWordLength int) (*FullText, error) {
 	var ft *FullText = &FullText{
-		mutex:   &sync.RWMutex{},
-		storage: make(map[string]any),
-		words:   []string{},
-		data:    []map[string]any{},
+		mutex:         &sync.RWMutex{},
+		storage:       make(map[string]any),
+		words:         []string{},
+		minWordLength: minWordLength,
 	}
 
-	// Load the cache data
-	if err := ft.insert(data, minWordLength); err != nil {
-		return nil, err
-	}
+	// Load the data
+	ft.insert(data)
 
-	// Set the data
-	ft.data = data
-
-	// Return the full-text variable
+	// Return the full-text cache
 	return ft, nil
 }
 

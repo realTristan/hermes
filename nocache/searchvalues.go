@@ -53,20 +53,18 @@ func (ft *FullText) searchValues(sp SearchParams) []map[string]any {
 	var result []map[string]any = []map[string]any{}
 
 	// Iterate over the query result
-	for i := 0; i < len(ft.data); i++ {
+	for i := 0; i < len(ft.data) && len(result) < sp.Limit; i++ {
 		// Iterate over the keys and values for the data
 		for key, value := range ft.data[i] {
-			if v, ok := value.(string); !ok {
+			// If no schema is provided, search in all of the columns
+			if len(sp.Schema) > 0 && !sp.Schema[key] {
 				continue
-			} else {
-				switch {
-				case len(result) >= sp.Limit:
-					return result
-				case !sp.Schema[key]:
-					continue
-				case strings.Contains(strings.ToLower(v), sp.Query):
-					result = append(result, ft.data[i])
-				}
+			}
+
+			// Check if the value contains the query
+			if v, ok := value.(string); ok && strings.Contains(strings.ToLower(v), sp.Query) {
+				result = append(result, ft.data[i])
+				break
 			}
 		}
 	}

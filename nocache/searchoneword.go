@@ -2,7 +2,6 @@ package nocache
 
 import (
 	"errors"
-	"strings"
 
 	utils "github.com/realTristan/hermes/utils"
 )
@@ -21,15 +20,15 @@ import (
 //
 // Note: The search is case-insensitive.
 func (ft *FullText) SearchOneWord(sp SearchParams) ([]map[string]any, error) {
+	// Lowercase the query, and remove any extra whitespace
+	sp.Query = utils.NormalizeQuery(sp.Query)
+
 	switch {
 	case len(sp.Query) == 0:
 		return []map[string]any{}, errors.New("invalid query")
 	case sp.Limit < 1:
 		return []map[string]any{}, errors.New("invalid limit")
 	}
-
-	// Set the query to lowercase
-	sp.Query = strings.ToLower(sp.Query)
 
 	// Lock the mutex
 	ft.mutex.RLock()
@@ -62,7 +61,7 @@ func (ft *FullText) searchOneWord(sp SearchParams) []map[string]any {
 	}
 
 	// true for already checked
-	var alreadyAdded map[int]int = map[int]int{}
+	var alreadyAdded map[int]struct{} = map[int]struct{}{}
 
 	// Loop through the cache keys
 	for i := 0; i < len(ft.words); i++ {
@@ -79,17 +78,17 @@ func (ft *FullText) searchOneWord(sp SearchParams) []map[string]any {
 				continue
 			}
 			result = append(result, ft.data[v])
-			alreadyAdded[v] = 0
+			alreadyAdded[v] = struct{}{}
 			continue
 		}
 
 		var indices []int = ft.storage[ft.words[i]].([]int)
-		for j := 0; j < len(indices); j++ {
+		for j := 0; j < len(indices) && len(result) < sp.Limit; j++ {
 			if _, ok := alreadyAdded[indices[j]]; ok {
 				continue
 			}
 			result = append(result, ft.data[indices[j]])
-			alreadyAdded[indices[j]] = 0
+			alreadyAdded[indices[j]] = struct{}{}
 		}
 	}
 
@@ -107,23 +106,13 @@ func (ft *FullText) searchOneWord(sp SearchParams) []map[string]any {
 // Returns:
 //   - A slice of map[string]any representing the search results.
 func (ft *FullText) searchOneWordStrict(result []map[string]any, sp SearchParams) []map[string]any {
-	// Check if the query is in the cache
-	if _, ok := ft.storage[sp.Query]; !ok {
-		return result
-	}
-
-	// Check if the cache value is an integer
-	if v, ok := ft.storage[sp.Query].(int); ok {
-		return []map[string]any{ft.data[v]}
-	}
-
-	// Loop through the indices
-	var indices []int = ft.storage[sp.Query].([]int)
-	for i := 0; i < len(indices); i++ {
-		if len(result) >= sp.Limit {
-			return result
+	switch v := ft.storage[sp.Query].(type) {
+	case int:
+		result = append(result, ft.data[v])
+	case []int:
+		for i := 0; i < len(v) && i < sp.Limit; i++ {
+			result = append(result, ft.data[v[i]])
 		}
-		result = append(result, ft.data[indices[i]])
 	}
 
 	// Return the result
