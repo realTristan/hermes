@@ -9,3 +9,9 @@ func WFTGetValueFromMap(value any) string {
 
 	return text
 }
+
+// WithFT creates a full-text value, which is a map that can be used in the data for InitWithMapSlice.
+// Values that aren't created with this are stored without being added to the index.
+func WithFT(value string) map[string]any {
+	return ftindex.NewValue(value)
+}

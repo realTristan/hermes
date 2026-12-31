@@ -1,5 +1,5 @@
-// Package nocache is a full-text search index for data that doesn't change. It's
-// faster than using a cache, because the data is stored in a slice instead of a map.
+// Package nocache is a full-text search index for data that doesn't change. It uses
+// less memory than a cache, because the data is stored in a slice instead of a map.
 package nocache
 
 import "github.com/realTristan/hermes/internal/ftindex"

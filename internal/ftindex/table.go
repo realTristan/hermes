@@ -78,6 +78,7 @@ func (t *Table) Insert(hash uint64, position uint32, hashAt func(position uint32
 // grow moves the elements to a bigger table.
 func (t *Table) grow(hashAt func(position uint32) uint64) {
 	var old []uint32 = t.slots
+
 	t.slots = make([]uint32, len(old)*growthFactor)
 
 	for _, value := range old {

@@ -63,14 +63,22 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 	)
 
 	// Search for a word in the cache
-	var res, _ = ft.Search(params)
+	res, err := ft.Search(params)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+
+		return
+	}
 
 	// Print the duration
-	fmt.Printf("\nFound %v results in %v", len(res), time.Since(start))
+	fmt.Printf("Found %v results in %v\n", len(res), time.Since(start))
 
 	// Write the courses to the json response
-	var response, _ = json.Marshal(res)
-	w.Write(response)
+	w.Header().Set("Content-Type", "application/json")
+
+	if err := json.NewEncoder(w).Encode(res); err != nil {
+		log.Println(err)
+	}
 }
 
 // Get the search parameters from the url

@@ -15,6 +15,19 @@ const fullTextMapLength int = 2
 // they're waiting to be indexed, because it's a lot smaller than a map.
 type fullText string
 
+// NewValue is a function that creates a full-text map.
+// Parameters:
+//   - text (string): The text.
+//
+// Returns:
+//   - map[string]any: The map.
+func NewValue(text string) map[string]any {
+	return map[string]any{
+		fullTextKey: true,
+		valueKey:    text,
+	}
+}
+
 // Value is a function that gets the text from a full-text value.
 // Parameters:
 //   - value (any): The value to get the text from.
