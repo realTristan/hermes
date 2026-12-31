@@ -24,7 +24,7 @@ pip install ./cloud/wrappers/python
 ```
 
 # Running it locally
-You need [Go](https://go.dev/dl/) 1.21 or newer. Hermes uses Go 1.26, which older versions download by themselves.
+You need [Go](https://go.dev/dl/) 1.21 or newer. Hermes uses Go 1.27, which older versions download by themselves.
 ```
 git clone https://github.com/realTristan/hermes.git
 cd hermes
@@ -52,6 +52,17 @@ Start the websocket server on port 3000 from the main folder. Clients connect to
 ```
 go run ./cloud/app/server serve -p 3000
 ```
+
+The website is in its own folder, and needs [Node.js](https://nodejs.org). Its README shows how to run it.
+
+# Security
+The websocket and HTTP servers don't have any authentication. Anyone who can connect to them can read, change and delete everything in the cache, so don't expose them to the internet without putting your own authentication in front of them.
+
+- The server only listens on 127.0.0.1, so other computers can't connect. Use `-host 0.0.0.0` to let them. The docker image does this, but docker-compose only publishes the port on 127.0.0.1.
+- Websites can only connect to the websocket if they're on the same host as the server, because browsers would otherwise let any website connect to a server on your computer. To allow others, use `socket.SetRouterWithConfig` with `AllowedOrigins`. This is also needed if a proxy changes the Host header. Clients that aren't browsers aren't affected.
+- A websocket message can be up to 32MB. Use `MaxMessageSize` to change this. For the HTTP API, use the `BodyLimit` and `ReadBufferSize` settings from fiber. It reads the values from the url, so they have to fit in `ReadBufferSize`, which is 4KB by default.
+- The server closes connections that take over 10 seconds to send their request, or 30 seconds to receive a websocket response. If you use your own fiber app, set its `ReadTimeout`.
+- The HTTP API doesn't check which website a request comes from. If you use it, add fiber's CSRF or your own authentication middleware before calling `api.SetRoutes`.
 
 # What is Hermes?
 Hermes is an extremely fast full-text search and caching framework written in Go.
@@ -212,7 +223,7 @@ func main() {
   socket.SetRouter(app, cache)
 
   // Listen on port 3000
-  app.Listen(":3000")
+  app.Listen("localhost:3000")
 }
 ```
 
