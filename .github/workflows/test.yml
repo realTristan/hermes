@@ -1,0 +1,20 @@
+name: test
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: '**/go.sum'
+      - run: go build ./... ./cloud/app/server/...
+      - run: go vet ./... ./cloud/app/server/...
+      - run: go test -race ./... ./cloud/app/server/...

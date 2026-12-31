@@ -1,14 +1,28 @@
+version: "2"
 linters:
   enable:
+    - bodyclose
+    - errorlint
     - gosec
-    - govet
-  presets:
-    - bugs
-    - performance
-run:
-  go: '1.20'
-issues:
-  exclude-rules:
-    - path: testing
-      linters:
-        - errcheck
+  settings:
+    staticcheck:
+      checks:
+        - all
+        - -ST1000 # package comments
+        - -ST1003 # renaming would break the public API
+        - -ST1005 # error string formatting
+        - -ST1020 # comment format
+        - -ST1021
+        - -ST1022
+        - -ST1023 # this repository declares variables with their types
+        - -QF* # suggestions
+  exclusions:
+    rules:
+      - path: (^(testing|examples|nocache/examples)/|_test\.go$)
+        linters:
+          - bodyclose
+          - errcheck
+          - gosec
+formatters:
+  enable:
+    - gofmt
