@@ -2,82 +2,61 @@ package handlers
 
 import (
 	hermes "github.com/realTristan/hermes"
-	"github.com/realTristan/hermes/cloud/internal/shared"
+	"github.com/realTristan/hermes/cloud/internal/operations"
 	utils "github.com/realTristan/hermes/cloud/socket/utils"
 )
 
-// FTIsInitialized is a handler function that returns a fiber context handler function for checking if the full-text storage is initialized.
-// Parameters:
-//   - _ (*utils.Params): A pointer to a utils.Params struct (unused).
-//   - c (*hermes.Cache): A pointer to a hermes.Cache struct.
-//
-// Returns:
-//   - []byte: A JSON-encoded byte slice containing a boolean value indicating whether the full-text storage is initialized.
-func FTIsInitialized(_ *utils.Params, c *hermes.Cache) []byte {
-	return shared.Success(c.FTIsInitialized())
+// FTInit initializes the full-text index.
+func FTInit(p *utils.Params, c *hermes.Cache) []byte {
+	return operations.FTInit(p, c)
 }
 
-// FTSetMaxBytes is a handler function that returns a fiber context handler function for setting the maximum number of bytes for the full-text storage.
-// Parameters:
-//   - p (*utils.Params): A pointer to a utils.Params struct.
-//   - c (*hermes.Cache): A pointer to a hermes.Cache struct.
-//
-// Returns:
-//   - []byte: A JSON-encoded byte slice containing a success message or an error message if the value is invalid or the setting fails.
+// FTInitJson adds the entries from the parameters to the cache, and initializes the full-text index.
+func FTInitJson(p *utils.Params, c *hermes.Cache) []byte {
+	return operations.FTInitJson(p, c)
+}
+
+// FTClean removes everything from the full-text index.
+func FTClean(p *utils.Params, c *hermes.Cache) []byte {
+	return operations.FTClean(p, c)
+}
+
+// FTIsInitialized returns whether the full-text index is initialized.
+func FTIsInitialized(p *utils.Params, c *hermes.Cache) []byte {
+	return operations.FTIsInitialized(p, c)
+}
+
+// FTSetMaxBytes changes the maximum size of the full-text index, in bytes.
 func FTSetMaxBytes(p *utils.Params, c *hermes.Cache) []byte {
-	var maxBytes int
-	if err := utils.GetMaxBytesParam(p, &maxBytes); err != nil {
-		return shared.Error(err)
-	}
-
-	return shared.Done(c.FTSetMaxBytes(maxBytes))
+	return operations.FTSetMaxBytes(p, c)
 }
 
-// FTSetMaxSize is a handler function that returns a fiber context handler function for setting the maximum length for the full-text storage.
-// Parameters:
-//   - p (*utils.Params): A pointer to a utils.Params struct.
-//   - c (*hermes.Cache): A pointer to a hermes.Cache struct.
-//
-// Returns:
-//   - []byte: A JSON-encoded byte slice containing a success message or an error message if the value is invalid or the setting fails.
+// FTSetMaxSize changes the maximum number of words in the full-text index.
 func FTSetMaxSize(p *utils.Params, c *hermes.Cache) []byte {
-	var maxSize int
-	if err := utils.GetMaxSizeParam(p, &maxSize); err != nil {
-		return shared.Error(err)
-	}
-
-	return shared.Done(c.FTSetMaxSize(maxSize))
+	return operations.FTSetMaxSize(p, c)
 }
 
-// FTStorage is a handler function that returns a fiber context handler function for retrieving the full-text storage.
-// Parameters:
-//   - _ (*utils.Params): A pointer to a utils.Params struct (unused).
-//   - c (*hermes.Cache): A pointer to a hermes.Cache struct.
-//
-// Returns:
-//   - []byte: A JSON-encoded byte slice containing the full-text storage or an error message if the retrieval fails.
-func FTStorage(_ *utils.Params, c *hermes.Cache) []byte {
-	return shared.JSON(c.FTStorage())
+// FTSetMinWordLength changes the minimum length of the words in the full-text index.
+func FTSetMinWordLength(p *utils.Params, c *hermes.Cache) []byte {
+	return operations.FTSetMinWordLength(p, c)
 }
 
-// FTStorageLength is a handler function that returns a fiber context handler function for retrieving the length of the full-text storage.
-// Parameters:
-//   - _ (*utils.Params): A pointer to a utils.Params struct (unused).
-//   - c (*hermes.Cache): A pointer to a hermes.Cache struct.
-//
-// Returns:
-//   - []byte: A JSON-encoded byte slice containing the length of the full-text storage or an error message if the retrieval fails.
-func FTStorageLength(_ *utils.Params, c *hermes.Cache) []byte {
-	return shared.Result(c.FTStorageLength())
+// FTStorage returns the words in the full-text index.
+func FTStorage(p *utils.Params, c *hermes.Cache) []byte {
+	return operations.FTStorage(p, c)
 }
 
-// FTStorageSize is a handler function that returns a fiber context handler function for retrieving the size of the full-text storage.
-// Parameters:
-//   - _ (*utils.Params): A pointer to a utils.Params struct (unused).
-//   - c (*hermes.Cache): A pointer to a hermes.Cache struct.
-//
-// Returns:
-//   - []byte: A JSON-encoded byte slice containing the size of the full-text storage or an error message if the retrieval fails.
-func FTStorageSize(_ *utils.Params, c *hermes.Cache) []byte {
-	return shared.Result(c.FTStorageSize())
+// FTStorageSize returns the size of the full-text index, in bytes.
+func FTStorageSize(p *utils.Params, c *hermes.Cache) []byte {
+	return operations.FTStorageSize(p, c)
+}
+
+// FTStorageLength returns the number of words in the full-text index.
+func FTStorageLength(p *utils.Params, c *hermes.Cache) []byte {
+	return operations.FTStorageLength(p, c)
+}
+
+// FTSequenceIndices numbers the indices of the full-text index again.
+func FTSequenceIndices(p *utils.Params, c *hermes.Cache) []byte {
+	return operations.FTSequenceIndices(p, c)
 }

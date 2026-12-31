@@ -3,105 +3,60 @@ package handlers
 import (
 	"github.com/gofiber/fiber/v2"
 	hermes "github.com/realTristan/hermes"
-	utils "github.com/realTristan/hermes/cloud/api/utils"
-	"github.com/realTristan/hermes/cloud/internal/shared"
+	"github.com/realTristan/hermes/cloud/internal/operations"
 )
 
-// FTIsInitialized is a handler function that returns a fiber context handler function for checking if the full-text search is initialized.
-// Parameters:
-//   - c (*hermes.Cache): A pointer to a hermes.Cache struct.
-//
-// Returns:
-//   - func(ctx *fiber.Ctx) error: A fiber context handler function that checks if the full-text search is initialized and returns a success message with a boolean value indicating whether it is initialized.
+// FTInit is a function that creates a handler. The handler initializes the full-text index.
+func FTInit(c *hermes.Cache) func(ctx *fiber.Ctx) error {
+	return newHandler(c, operations.FTInit)
+}
+
+// FTInitJson is a function that creates a handler. The handler adds the entries from the parameters to the cache, and initializes the full-text index.
+func FTInitJson(c *hermes.Cache) func(ctx *fiber.Ctx) error {
+	return newHandler(c, operations.FTInitJson)
+}
+
+// FTClean is a function that creates a handler. The handler removes everything from the full-text index.
+func FTClean(c *hermes.Cache) func(ctx *fiber.Ctx) error {
+	return newHandler(c, operations.FTClean)
+}
+
+// FTIsInitialized is a function that creates a handler. The handler returns whether the full-text index is initialized.
 func FTIsInitialized(c *hermes.Cache) func(ctx *fiber.Ctx) error {
-	return func(ctx *fiber.Ctx) error {
-		return ctx.Send(shared.Success(c.FTIsInitialized()))
-	}
+	return newHandler(c, operations.FTIsInitialized)
 }
 
-// FTSetMaxBytes is a handler function that returns a fiber context handler function for setting the maximum number of bytes for full-text search.
-// Parameters:
-//   - c (*hermes.Cache): A pointer to a hermes.Cache struct.
-//
-// Returns:
-//   - func(ctx *fiber.Ctx) error: A fiber context handler function that sets the maximum number of bytes for full-text search and returns a success message or an error message if the value is not provided or if the setting fails.
+// FTSetMaxBytes is a function that creates a handler. The handler changes the maximum size of the full-text index, in bytes.
 func FTSetMaxBytes(c *hermes.Cache) func(ctx *fiber.Ctx) error {
-	return func(ctx *fiber.Ctx) error {
-		var maxBytes int
-		if err := utils.GetMaxBytesParam(ctx, &maxBytes); err != nil {
-			return ctx.Send(shared.Error(err))
-		}
-
-		return ctx.Send(shared.Done(c.FTSetMaxBytes(maxBytes)))
-	}
+	return newHandler(c, operations.FTSetMaxBytes)
 }
 
-// FTSetMaxSize is a handler function that returns a fiber context handler function for setting the maximum length for full-text search.
-// Parameters:
-//   - c (*hermes.Cache): A pointer to a hermes.Cache struct.
-//
-// Returns:
-//   - func(ctx *fiber.Ctx) error: A fiber context handler function that sets the maximum length for full-text search and returns a success message or an error message if the value is not provided or if the setting fails.
+// FTSetMaxSize is a function that creates a handler. The handler changes the maximum number of words in the full-text index.
 func FTSetMaxSize(c *hermes.Cache) func(ctx *fiber.Ctx) error {
-	return func(ctx *fiber.Ctx) error {
-		var maxSize int
-		if err := utils.GetMaxSizeParam(ctx, &maxSize); err != nil {
-			return ctx.Send(shared.Error(err))
-		}
-
-		return ctx.Send(shared.Done(c.FTSetMaxSize(maxSize)))
-	}
+	return newHandler(c, operations.FTSetMaxSize)
 }
 
-// FTStorage is a handler function that returns a fiber context handler function for getting the full-text storage.
-// Parameters:
-//   - c (*hermes.Cache): A pointer to a hermes.Cache struct.
-//
-// Returns:
-//   - func(ctx *fiber.Ctx) error: A fiber context handler function that gets the full-text storage and returns a JSON-encoded string of the data or an error message if the retrieval or encoding fails.
-func FTStorage(c *hermes.Cache) func(ctx *fiber.Ctx) error {
-	return func(ctx *fiber.Ctx) error {
-		return ctx.Send(shared.JSON(c.FTStorage()))
-	}
-}
-
-// FTStorageLength is a handler function that returns a fiber context handler function for getting the length of the full-text storage.
-// Parameters:
-//   - c (*hermes.Cache): A pointer to a hermes.Cache struct.
-//
-// Returns:
-//   - func(ctx *fiber.Ctx) error: A fiber context handler function that gets the length of the full-text storage and returns a success message with the length or an error message if the retrieval fails.
-func FTStorageLength(c *hermes.Cache) func(ctx *fiber.Ctx) error {
-	return func(ctx *fiber.Ctx) error {
-		return ctx.Send(shared.Result(c.FTStorageLength()))
-	}
-}
-
-// FTStorageSize is a handler function that returns a fiber context handler function for getting the size of the full-text storage.
-// Parameters:
-//   - c (*hermes.Cache): A pointer to a hermes.Cache struct.
-//
-// Returns:
-//   - func(ctx *fiber.Ctx) error: A fiber context handler function that gets the size of the full-text storage and returns a success message with the size or an error message if the retrieval fails.
-func FTStorageSize(c *hermes.Cache) func(ctx *fiber.Ctx) error {
-	return func(ctx *fiber.Ctx) error {
-		return ctx.Send(shared.Result(c.FTStorageSize()))
-	}
-}
-
-// FTSetMinWordLength is a handler function that returns a fiber context handler function for setting the minimum word length for full-text search.
-// Parameters:
-//   - c (*hermes.Cache): A pointer to a hermes.Cache struct.
-//
-// Returns:
-//   - func(ctx *fiber.Ctx) error: A fiber context handler function that sets the minimum word length for full-text search and returns a success message or an error message if the value is not provided or if the setting fails.
+// FTSetMinWordLength is a function that creates a handler. The handler changes the minimum length of the words in the full-text index.
 func FTSetMinWordLength(c *hermes.Cache) func(ctx *fiber.Ctx) error {
-	return func(ctx *fiber.Ctx) error {
-		var minWordLength int
-		if err := utils.GetMinWordLengthParam(ctx, &minWordLength); err != nil {
-			return ctx.Send(shared.Error(err))
-		}
+	return newHandler(c, operations.FTSetMinWordLength)
+}
 
-		return ctx.Send(shared.Done(c.FTSetMinWordLength(minWordLength)))
-	}
+// FTStorage is a function that creates a handler. The handler returns the words in the full-text index.
+func FTStorage(c *hermes.Cache) func(ctx *fiber.Ctx) error {
+	return newHandler(c, operations.FTStorage)
+}
+
+// FTStorageSize is a function that creates a handler. The handler returns the size of the full-text index, in bytes.
+func FTStorageSize(c *hermes.Cache) func(ctx *fiber.Ctx) error {
+	return newHandler(c, operations.FTStorageSize)
+}
+
+// FTStorageLength is a function that creates a handler. The handler returns the number of words in the full-text index.
+func FTStorageLength(c *hermes.Cache) func(ctx *fiber.Ctx) error {
+	return newHandler(c, operations.FTStorageLength)
+}
+
+// FTSequenceIndices is a function that creates a handler. The handler numbers the indices of the full-text index again.
+func FTSequenceIndices(c *hermes.Cache) func(ctx *fiber.Ctx) error {
+	return newHandler(c, operations.FTSequenceIndices)
 }

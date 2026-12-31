@@ -1,6 +1,6 @@
-// Package shared contains the parts of the API and websocket handlers that
-// are the same for both.
-package shared
+// Package operations contains everything that the HTTP and websocket servers can do with a cache. Each
+// operation gets its parameters from a request, and returns the response.
+package operations
 
 import (
 	"encoding/json"

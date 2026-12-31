@@ -1,4 +1,4 @@
-package shared
+package operations
 
 import (
 	"encoding/base64"

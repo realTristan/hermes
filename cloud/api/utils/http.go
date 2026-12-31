@@ -1,7 +1,7 @@
 package utils
 
 import (
-	"github.com/realTristan/hermes/cloud/internal/shared"
+	"github.com/realTristan/hermes/cloud/internal/operations"
 )
 
 // Error is a function that returns an error message with the provided error.
@@ -11,7 +11,7 @@ import (
 // Returns:
 //   - []byte: A byte slice containing the error message with the provided error.
 func Error[T any](err T) []byte {
-	return shared.Error(err)
+	return operations.Error(err)
 }
 
 // Success is a function that returns a success message with the provided data.
@@ -21,5 +21,5 @@ func Error[T any](err T) []byte {
 // Returns:
 //   - []byte: A byte slice containing the success message with the provided data.
 func Success[T any](v T) []byte {
-	return shared.Success(v)
+	return operations.Success(v)
 }

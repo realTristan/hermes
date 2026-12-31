@@ -13,6 +13,8 @@ import (
 //
 // Returns:
 //   - bool: true if the error is a close error, false otherwise.
+//
+// Deprecated: Use IsSocketCloseError instead. This also returns true for other errors that contain the word "close".
 func IsCloseError(err error) bool {
 	return strings.Contains(err.Error(), "close")
 }
