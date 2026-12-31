@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net"
 	"strings"
+
+	"github.com/gofiber/fiber/v2"
 )
 
 // The cache doesn't have a password, so don't let
@@ -15,6 +17,9 @@ const firstArgIndex int = 2
 
 // The separator between the host and the port
 const portSeparator string = ":"
+
+// The separator in an IPv6 address. Other hosts never contain it
+const ipv6Separator string = ":"
 
 // The error for a port that is missing or isn't a number
 var errInvalidPort error = errors.New("invalid port")
@@ -40,6 +45,16 @@ func (d *Data) Address() string {
 	port, _ := d.port.(string)
 
 	return net.JoinHostPort(d.host, strings.TrimPrefix(port, portSeparator))
+}
+
+// Get the network to listen on. Fiber only uses IPv4 by default, which
+// doesn't work if the host is an IPv6 address.
+func (d *Data) Network() string {
+	if strings.Contains(d.host, ipv6Separator) {
+		return fiber.NetworkTCP
+	}
+
+	return fiber.NetworkTCP4
 }
 
 // Get the argument data in a struct

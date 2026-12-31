@@ -42,7 +42,7 @@ func main() {
 	// Initialize the cache and the app
 	var (
 		cache *hermes.Cache = hermes.InitCache()
-		app   *fiber.App    = newApp()
+		app   *fiber.App    = newApp(args.Network())
 	)
 
 	Socket.SetRouter(app, cache)
@@ -62,10 +62,11 @@ func isServeCommand(args []string) bool {
 	return len(args) > 1 && args[1] == serveCommand
 }
 
-// Initialize a new fiber app
-func newApp() *fiber.App {
+// Initialize a new fiber app that listens on a network
+func newApp(network string) *fiber.App {
 	return fiber.New(fiber.Config{
 		Prefork:      false,
+		Network:      network,
 		ServerHeader: "hermes",
 		ReadTimeout:  readTimeout,
 		IdleTimeout:  idleTimeout,

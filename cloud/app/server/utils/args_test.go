@@ -25,15 +25,17 @@ func TestGetArgData(t *testing.T) {
 
 func TestAddress(t *testing.T) {
 	for _, test := range []struct {
-		args []string
-		want string
+		args    []string
+		want    string
+		network string
 	}{
-		{[]string{"hermes", "serve", "-p", "3000"}, "127.0.0.1:3000"},
-		{[]string{"hermes", "serve", "-host", "0.0.0.0", "-p", "3000"}, "0.0.0.0:3000"},
-		{[]string{"hermes", "serve", "-p", "3000", "-host", "::1"}, "[::1]:3000"},
+		{[]string{"hermes", "serve", "-p", "3000"}, "127.0.0.1:3000", "tcp4"},
+		{[]string{"hermes", "serve", "-host", "0.0.0.0", "-p", "3000"}, "0.0.0.0:3000", "tcp4"},
+		{[]string{"hermes", "serve", "-p", "3000", "-host", "::1"}, "[::1]:3000", "tcp"},
 	} {
-		if data, err := GetArgData(test.args); err != nil || data.Address() != test.want {
-			t.Errorf("GetArgData(%q) = %v, %v, want %v", test.args, data.Address(), err, test.want)
+		data, err := GetArgData(test.args)
+		if err != nil || data.Address() != test.want || data.Network() != test.network {
+			t.Errorf("GetArgData(%q) = %v, %v, %v, want %v, %v", test.args, data.Address(), data.Network(), err, test.want, test.network)
 		}
 	}
 
