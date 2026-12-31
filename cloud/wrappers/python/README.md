@@ -14,6 +14,7 @@ Access the hermes cache functions via websocket.
 ```
 pip install hermescloud
 ```
+This needs Python 3.11 or newer.
 
 ## Example
 Start a server first. The [main README](https://github.com/realTristan/hermes#running-it-locally) shows how to do that.
@@ -192,7 +193,7 @@ func main() {
   socket.SetRouter(app, cache)
 
   // Listen on port 3000
-  app.Listen(":3000")
+  app.Listen("localhost:3000")
 }
 ```
 
