@@ -74,3 +74,59 @@ func TestContainsPhrase(t *testing.T) {
 		}
 	}
 }
+
+// TestContainsPhraseUnicode checks characters where only the normalized version matches the query.
+func TestContainsPhraseUnicode(t *testing.T) {
+	for _, test := range []struct {
+		value, query string
+	}{
+		{"computer\u00a0science", "computer science"},
+		{"computer\u3000 science", "computer science"},
+		{"400 \u212Aelvin", "kelvin"},
+	} {
+		if !ContainsPhrase(test.value, test.query) {
+			t.Errorf("ContainsPhrase(%q, %q) = false", test.value, test.query)
+		}
+	}
+}
+
+// FuzzContainsPhrase compares the result with searching in the normalized value.
+func FuzzContainsPhrase(f *testing.F) {
+	f.Add("Intro to  Computer\tScience", "to computer")
+	f.Add("computer\u00a0science", "computer science")
+	f.Add("\u0130stanbul", "i")
+	f.Add("caf\u00e9", "\u00e9")
+
+	f.Fuzz(func(t *testing.T, value string, query string) {
+		query = NormalizeQuery(query)
+
+		want := strings.Contains(NormalizeQuery(value), query)
+		if got := ContainsPhrase(value, query); got != want {
+			t.Errorf("ContainsPhrase(%q, %q) = %t, want %t", value, query, got, want)
+		}
+	})
+}
+
+// FuzzWords checks the words that are returned for any text.
+func FuzzWords(f *testing.F) {
+	f.Add("Intro to C++ (part-2), v1.5!", 3)
+	f.Add("caf\u00e9 \u0130 \xff", 0)
+
+	f.Fuzz(func(t *testing.T, text string, minWordLength int) {
+		lower := strings.ToLower(text)
+
+		for _, word := range Words(text, minWordLength) {
+			if len(word) < minWordLength {
+				t.Errorf("%q is too short", word)
+			}
+
+			if len(word) == 0 || len(strings.Fields(word)) != 1 {
+				t.Errorf("%q is not a word", word)
+			}
+
+			if !strings.Contains(lower, word) {
+				t.Errorf("%q is not in %q", word, lower)
+			}
+		}
+	})
+}

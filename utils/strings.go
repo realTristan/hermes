@@ -8,6 +8,14 @@ import (
 // asciiCaseOffset is the difference between a lowercase ASCII letter and its uppercase version.
 const asciiCaseOffset byte = 'a' - 'A'
 
+const (
+	// chunkSize is the number of bytes that isASCII checks at once.
+	chunkSize int = 8
+
+	// nonASCIIBits has the highest bit of every byte in a chunk, which is only set if it's not an ASCII character.
+	nonASCIIBits uint64 = 0x8080808080808080
+)
+
 // IsAlphaNumChar is a function that checks if a given byte is an ASCII letter or digit.
 // Parameters:
 //   - c (byte): The byte to check.
@@ -119,29 +127,70 @@ func ContainsPhrase(value string, query string) bool {
 		return true
 	}
 
-	// The fast path below only knows how to compare ASCII letters
-	if !isASCII(query) {
-		return strings.Contains(NormalizeQuery(value), query)
+	if isASCII(query) && containsASCIIPhrase(value, query) {
+		return true
+	}
+
+	// Other characters can also be lowercased to ASCII letters, or count as whitespace, so
+	// that can only be seen in the normalized value
+	return !isASCII(value) && strings.Contains(NormalizeQuery(value), query)
+}
+
+// containsASCIIPhrase is a faster version of ContainsPhrase that doesn't have to normalize the
+// value. It only recognizes the ASCII characters in it.
+func containsASCIIPhrase(value string, query string) bool {
+	// Most of the values in a search are a lot shorter than this
+	if len(value) < len(query) {
+		return false
 	}
 
 	var (
-		lower byte = query[0]
-		upper byte = toUpperASCII(lower)
+		anchor int  = findAnchor(query)
+		lower  byte = query[anchor]
+		upper  byte = toUpperASCII(lower)
 	)
 
-	if hasPhraseStartingWith(value, query, lower) {
+	if hasPhraseWithAnchor(value, query, anchor, lower) {
 		return true
 	}
 
 	// Characters that aren't letters only have to be searched for once
-	return upper != lower && hasPhraseStartingWith(value, query, upper)
+	return upper != lower && hasPhraseWithAnchor(value, query, anchor, upper)
 }
 
-// hasPhraseStartingWith tries to match a normalized ASCII query at every position of a value where
-// the first letter is found. The rest of the query is matched without looking at the case.
-func hasPhraseStartingWith(value string, query string, firstLetter byte) bool {
-	for {
-		var i int = strings.IndexByte(value, firstLetter)
+// findAnchor returns the index of the least common letter in the first word of a query. There are fewer
+// positions to check when searching for that one.
+func findAnchor(query string) int {
+	var anchor int = 0
+
+	for i := 1; i < len(query) && query[i] != ' '; i++ {
+		if letterRanks[query[i]] < letterRanks[query[anchor]] {
+			anchor = i
+		}
+	}
+
+	return anchor
+}
+
+// letterRanks has a higher number for the letters that are more common in English. It's zero for everything else.
+var letterRanks [256]byte = newLetterRanks("zqjxkvbywgpfmucdlhrsnioate")
+
+// newLetterRanks creates the ranks from the letters, ordered from the least to the most common one.
+func newLetterRanks(letters string) [256]byte {
+	var ranks [256]byte
+
+	for i := range len(letters) {
+		ranks[letters[i]] = byte(i)
+	}
+
+	return ranks
+}
+
+// hasPhraseWithAnchor tries to match a normalized ASCII query at every position of a value where
+// the letter at the anchor is found. The rest of the query is matched without looking at the case.
+func hasPhraseWithAnchor(value string, query string, anchor int, letter byte) bool {
+	for len(value) >= len(query) {
+		var i int = strings.IndexByte(value[anchor:], letter)
 		if i < 0 {
 			return false
 		}
@@ -152,6 +201,8 @@ func hasPhraseStartingWith(value string, query string, firstLetter byte) bool {
 
 		value = value[i+1:]
 	}
+
+	return false
 }
 
 // hasPhrasePrefix checks if a value starts with a normalized ASCII query, ignoring case
@@ -193,8 +244,17 @@ func skipSpaces(s string, from int) int {
 	return from
 }
 
-// isASCII checks if a string only contains ASCII characters.
+// isASCII checks if a string only contains ASCII characters. It checks multiple bytes
+// at once, because it's called for every value in a search.
 func isASCII(s string) bool {
+	for len(s) >= chunkSize {
+		if readChunk(s)&nonASCIIBits != 0 {
+			return false
+		}
+
+		s = s[chunkSize:]
+	}
+
 	for i := 0; i < len(s); i++ {
 		if s[i] > unicode.MaxASCII {
 			return false
@@ -202,6 +262,14 @@ func isASCII(s string) bool {
 	}
 
 	return true
+}
+
+// readChunk returns the first bytes of a string as a number. The compiler turns this into a single read.
+func readChunk(s string) uint64 {
+	_ = s[chunkSize-1]
+
+	return uint64(s[0]) | uint64(s[1])<<8 | uint64(s[2])<<16 | uint64(s[3])<<24 | //nolint:mnd // the position of each byte
+		uint64(s[4])<<32 | uint64(s[5])<<40 | uint64(s[6])<<48 | uint64(s[7])<<56 //nolint:mnd // the position of each byte
 }
 
 // isASCIISpace checks if a byte is an ASCII whitespace character.
@@ -228,6 +296,9 @@ func toUpperASCII(c byte) byte {
 }
 
 // RemoveDoubleSpaces is a function that removes double spaces from a given string and returns the modified string.
+//
+// Deprecated: Hermes doesn't use this anymore. NormalizeQuery handles every kind of whitespace.
+//
 // Parameters:
 //   - s (string): The string to remove double spaces from.
 //
@@ -242,6 +313,9 @@ func RemoveDoubleSpaces(s string) string {
 }
 
 // Contains is a function that checks if a given string contains another string as a substring.
+//
+// Deprecated: Use strings.Contains instead.
+//
 // Parameters:
 //   - s1 (string): The string to search for the substring.
 //   - s2 (string): The substring to search for in the string.
