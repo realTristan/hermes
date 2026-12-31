@@ -22,6 +22,18 @@ class Cache:
         # Threading lock
         self.lock = threading.Lock()
 
+    # Close the connection. The server only accepts one connection at a time, so
+    # another client can't connect until this is called or the program ends
+    def close(self) -> None:
+        self.ws.close()
+
+    # Close the connection at the end of a with statement
+    def __enter__(self) -> "Cache":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
     # Send a request and get the response as a string
     def _request_raw(self, request: dict[str, typing.Any]) -> str:
         with self.lock:
@@ -194,6 +206,13 @@ class Cache:
         return self._request({
             "function": "ft.maxsize.set",
             "maxsize": max_length,
+        })
+
+    # Set the minimum length of the words in the full text storage
+    def ft_set_min_word_length(self, min_word_length: int) -> dict:
+        return self._request({
+            "function": "ft.minwordlength.set",
+            "minwordlength": min_word_length,
         })
 
     # Get the full text storage
