@@ -1,5 +1,7 @@
 package hermes
 
+import "slices"
+
 // Delete is a method of the Cache struct that removes a key from the cache.
 // If the full-text index is initialized, it is also removed from there.
 // This method is thread-safe.
@@ -43,33 +45,37 @@ func (c *Cache) delete(key string) {
 // Returns:
 //   - None
 func (ft *FullText) delete(key string) {
-	// Remove the key from the ft.storage
-	for word, data := range ft.storage {
-		// Check if the data is []int or int
-		if _, ok := data.(int); ok {
-			delete(ft.storage, word)
-			continue
-		}
-
-		// If the data is []int, loop through the slice
-		if keys, ok := data.([]int); !ok {
-			for i := 0; i < len(keys); i++ {
-				if key != ft.indices[keys[i]] {
-					continue
-				}
-
-				// Remove the key from the ft.storage slice
-				keys = append(keys[:i], keys[i+1:]...)
-				ft.storage[word] = keys
-				break
-			}
-
-			// If keys is empty, remove it from the storage
-			if len(keys) == 0 {
-				delete(ft.storage, word)
-			} else if len(keys) == 1 {
-				ft.storage[word] = keys[0]
-			}
-		}
+	// Get the index of the key
+	index, ok := ft.keys[key]
+	if !ok {
+		return
 	}
+
+	// Remove the index from every word, and only keep the words that are still in use
+	var words []string = ft.words[:0]
+	for _, word := range ft.words {
+		switch v := ft.storage[word].(type) {
+		case int:
+			if v == index {
+				delete(ft.storage, word)
+				continue
+			}
+		case []int:
+			if i, found := slices.BinarySearch(v, index); !found {
+				break
+			} else if v = slices.Delete(v, i, i+1); len(v) == 1 {
+				ft.storage[word] = v[0]
+			} else {
+				ft.storage[word] = v
+			}
+		}
+		words = append(words, word)
+	}
+	clear(ft.words[len(words):])
+	ft.words = words
+
+	// Remove the key
+	delete(ft.keys, key)
+	delete(ft.indices, index)
+	delete(ft.fields, key)
 }

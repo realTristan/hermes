@@ -3,6 +3,8 @@ package hermes
 import (
 	"errors"
 	"strings"
+
+	utils "github.com/realTristan/hermes/utils"
 )
 
 // Search is a method of the Cache struct that searches for a query by splitting the query into separate words and returning the search results.
@@ -12,8 +14,16 @@ import (
 //
 // Returns:
 //   - []map[string]any: A slice of maps containing the search results.
-//   - error: An error if the query is invalid or if the smallest words array is not found in the cache.
+//   - error: An error if the query or limit is invalid, or if the full-text is not initialized.
+//
+// If the query has more than one word, then the results are the entries that have a value containing the entire query.
+// The first word of the query has to be a full word. The strict parameter only applies to queries with a single word.
+//
+// The returned maps are the ones stored in the cache. They must not be modified.
 func (c *Cache) Search(sp SearchParams) ([]map[string]any, error) {
+	// Lowercase the query, and remove any extra whitespace
+	sp.Query = utils.NormalizeQuery(sp.Query)
+
 	// If the query is empty, return an error
 	if len(sp.Query) == 0 {
 		return []map[string]any{}, errors.New("invalid query")
@@ -22,6 +32,8 @@ func (c *Cache) Search(sp SearchParams) ([]map[string]any, error) {
 	// If no limit is provided, set it to 10
 	if sp.Limit == 0 {
 		sp.Limit = 10
+	} else if sp.Limit < 0 {
+		return []map[string]any{}, errors.New("invalid limit")
 	}
 
 	// Lock the mutex
@@ -32,9 +44,6 @@ func (c *Cache) Search(sp SearchParams) ([]map[string]any, error) {
 	if c.ft == nil {
 		return []map[string]any{}, errors.New("full-text not initialized")
 	}
-
-	// Set the query to lowercase
-	sp.Query = strings.ToLower(sp.Query)
 
 	// Search for the query
 	return c.search(sp), nil
@@ -48,97 +57,70 @@ func (c *Cache) Search(sp SearchParams) ([]map[string]any, error) {
 // Returns:
 //   - []map[string]any: A slice of maps containing the search results.
 func (c *Cache) search(sp SearchParams) []map[string]any {
-	// Split the query into separate words
-	var words []string = strings.Split(strings.TrimSpace(sp.Query), " ")
-	switch {
-	// If the words array is empty
-	case len(words) == 0:
-		return []map[string]any{}
-	// Get the search result of the first word
-	case len(words) == 1:
-		sp.Query = words[0]
+	// If there's only one word, search for the words containing it
+	var words []string = strings.Split(sp.Query, " ")
+	if len(words) == 1 {
 		return c.searchOneWord(sp)
 	}
 
-	// Define variables
+	// Check which of the entries contain the query
 	var result []map[string]any = []map[string]any{}
-
-	// Variables for storing the smallest words array
-	// var smallestData []int = []int{}
-	var (
-		smallestIndex int = 0
-		smallest      int = 0
-	)
-
-	// Check if the query is in the cache
-	if indices, ok := c.ft.storage[words[0]]; !ok {
-		return []map[string]any{}
-	} else {
-		/*for {
-			if v, ok := indices.(string); ok {
-				indices = c.ft.storage[v]
-			} else {
+	for _, index := range c.ft.candidates(words) {
+		if len(result) >= sp.Limit {
+			break
+		}
+		var item map[string]any = c.data[c.ft.indices[index]]
+		for _, value := range item {
+			if v, ok := value.(string); ok && utils.ContainsPhrase(v, sp.Query) {
+				result = append(result, item)
 				break
-			}
-		}*/
-		if temp, ok := indices.(int); ok {
-			return []map[string]any{
-				c.data[c.ft.indices[temp]],
-			}
-		}
-		// smallestData = indices.([]int)
-		smallest = len(indices.([]int))
-	}
-
-	// Find the smallest words array
-	// Don't include the first or last words from the query
-	for i := 1; i < len(words)-1; i++ {
-		if indices, ok := c.ft.storage[words[i]]; ok {
-			/*for {
-				if v, ok := indices.(string); ok {
-					indices = c.ft.storage[v]
-				} else {
-					break
-				}
-			}*/
-			if index, ok := indices.(int); ok {
-				return []map[string]any{
-					c.data[c.ft.indices[index]],
-				}
-			}
-			/*if l := len(indices.([]int)); l < len(smallestData) {
-				smallestData = indices.([]int)
-			}*/
-			if l := len(indices.([]int)); l < smallest {
-				smallest = l
-				smallestIndex = i
-			}
-		}
-	}
-
-	// Loop through the indices
-	/*for i := 0; i < len(smallestData); i++ {
-		for _, value := range c.data[c.ft.indices[smallestData[i]]] {
-			// Check if the value contains the query
-			if v, ok := value.(string); ok {
-				if strings.Contains(strings.ToLower(v), sp.Query) {
-					result = append(result, c.data[c.ft.indices[smallestData[i]]])
-				}
-			}
-		}
-	}*/
-	var keys []int = c.ft.storage[words[smallestIndex]].([]int)
-	for i := 0; i < len(keys); i++ {
-		for _, value := range c.data[c.ft.indices[keys[i]]] {
-			// Check if the value contains the query
-			if v, ok := value.(string); ok {
-				if strings.Contains(strings.ToLower(v), sp.Query) {
-					result = append(result, c.data[c.ft.indices[keys[i]]])
-				}
 			}
 		}
 	}
 
 	// Return the result
 	return result
+}
+
+// candidates is a method of the FullText struct that returns the indices of the entries that could contain a query.
+// It uses the query word with the least amount of entries.
+//
+// Parameters:
+//   - words ([]string): The query, split into at least two words.
+//
+// Returns:
+//   - []int: The indices, in ascending order. This slice must not be modified.
+func (ft *FullText) candidates(words []string) []int {
+	var (
+		smallest []int
+		found    bool
+	)
+
+	// Don't include the last word from the query, because it might not be a full word
+	for i, word := range words[:len(words)-1] {
+		for _, w := range utils.Words(word, ft.minWordLength) {
+			var indices []int
+			switch v := ft.storage[w].(type) {
+			case int:
+				indices = []int{v}
+			case []int:
+				indices = v
+			default:
+				if i == 0 {
+					return nil
+				}
+				continue
+			}
+			if !found || len(indices) < len(smallest) {
+				smallest, found = indices, true
+			}
+		}
+	}
+
+	// If none of the words are in the storage, for example because they're
+	// shorter than the min word length, then every entry has to be checked
+	if !found {
+		return ft.sortedIndices()
+	}
+	return smallest
 }

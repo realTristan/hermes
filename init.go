@@ -3,6 +3,8 @@ package hermes
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sync"
 
 	utils "github.com/realTristan/hermes/utils"
@@ -54,21 +56,16 @@ func (c *Cache) FTInit(maxSize int, maxBytes int, minWordLength int) error {
 // - error: From full-text cache insertion.
 func (c *Cache) ftInit(maxSize int, maxBytes int, minWordLength int) error {
 	// Initialize the FT struct
-	var ft *FullText = &FullText{
-		storage:       make(map[string]any),
-		indices:       make(map[int]string),
-		index:         0,
-		maxSize:       maxSize,
-		maxBytes:      maxBytes,
-		minWordLength: minWordLength,
-	}
+	var ft *FullText = newFullText(maxSize, maxBytes, minWordLength)
 
 	// Load the cache data
-	if err := ft.insert(&c.data); err != nil {
+	var data map[string]map[string]any = maps.Clone(c.data)
+	if err := ft.insert(data); err != nil {
 		return err
 	}
 
-	// Update the cache full-text
+	// Update the cache data and full-text
+	c.data = data
 	c.ft = ft
 
 	// Return no error
@@ -111,30 +108,25 @@ func (c *Cache) FTInitWithMap(data map[string]map[string]any, maxSize int, maxBy
 // - error
 func (c *Cache) ftInitWithMap(data map[string]map[string]any, maxSize int, maxBytes int, minWordLength int) error {
 	// Initialize the FT struct
-	var ft *FullText = &FullText{
-		storage:       make(map[string]any),
-		indices:       make(map[int]string),
-		index:         0,
-		maxSize:       maxSize,
-		maxBytes:      maxBytes,
-		minWordLength: minWordLength,
-	}
+	var ft *FullText = newFullText(maxSize, maxBytes, minWordLength)
 
-	// Iterate over the cache keys and add them to the data
-	for k := range c.data {
+	// Merge the provided data with the data that's already in the cache
+	var merged map[string]map[string]any = make(map[string]map[string]any, len(c.data)+len(data))
+	maps.Copy(merged, data)
+	for k, v := range c.data {
 		if _, ok := data[k]; ok {
 			return fmt.Errorf("key %s already exists in cache", k)
 		}
-		data[k] = c.data[k]
+		merged[k] = v
 	}
 
 	// Insert the data into the ft storage
-	if err := ft.insert(&data); err != nil {
+	if err := ft.insert(merged); err != nil {
 		return err
 	}
 
-	// Update the cache varoables
-	c.data = data
+	// Update the cache variables
+	c.data = merged
 	c.ft = ft
 
 	// Return no error
@@ -183,47 +175,59 @@ func (c *Cache) ftInitWithJson(file string, maxSize int, maxBytes int, minWordLe
 	}
 }
 
-// insert is a method of the FullText struct that inserts a value in the full-text cache for the specified key.
+// insert is a method of the FullText struct that indexes all of the provided data.
 // This function is not thread-safe and should only be called from an exported function.
 //
 // Parameters:
-//   - data: A map of maps containing the data to be inserted.
+//   - data: A map of maps containing the data to be inserted. The entries are replaced by a copy where the
+//     full-text fields are plain strings, because the originals could be in use somewhere else.
 //
 // Returns:
 //   - An error if the full-text storage limit or byte-size limit is reached.
-func (ft *FullText) insert(data *map[string]map[string]any) error {
+func (ft *FullText) insert(data map[string]map[string]any) error {
 	// Create a new temp storage
 	var ts *TempStorage = NewTempStorage(ft)
 
-	// Loop through the json data
-	for cacheKey, cacheValue := range *data {
-		for k, v := range cacheValue {
-			if ftv := WFTGetValue(v); len(ftv) == 0 {
-				continue
-			} else {
-				// Set the key in the provided value to the fulltext value
-				(*data)[cacheKey][k] = ftv
-
-				// Insert the value in the temp storage
-				if err := ts.insert(ft, cacheKey, ftv); err != nil {
-					return err
-				}
-			}
+	// Loop through the data. The keys are sorted so that
+	// searches return the results in the same order every time.
+	for _, key := range slices.Sorted(maps.Keys(data)) {
+		var value map[string]any = maps.Clone(data[key])
+		if err := ft.insertFields(ts, key, value); err != nil {
+			return err
 		}
+		data[key] = value
 	}
-
-	// Merge the keys
-	// ts.mergeKeys()
-
-	// Iterate over the temp storage and set the values with len 1 to int
-	ts.cleanSingleArrays()
 
 	// Set the full-text cache to the temp map
 	ts.updateFullText(ft)
 
-	// Print the size of the full-text cache storage
-	fmt.Println(utils.Size(ft.storage))
-
 	// Return nil for no errors
+	return nil
+}
+
+// insertFields is a method of the FullText struct that indexes the full-text fields of a single cache entry.
+// This function is not thread-safe and should only be called from an exported function.
+//
+// Parameters:
+//   - ts: The temp storage to insert the words into.
+//   - key: The key of the cache entry.
+//   - value: The cache entry. The full-text fields are replaced by their plain string value.
+//
+// Returns:
+//   - An error if the full-text storage limit or byte-size limit is reached.
+func (ft *FullText) insertFields(ts *TempStorage, key string, value map[string]any) error {
+	for _, field := range slices.Sorted(maps.Keys(value)) {
+		ftv, ok := wftGetValue(value[field])
+		if !ok {
+			continue
+		}
+		value[field] = ftv
+		ft.fields[key] = append(ft.fields[key], field)
+
+		// Insert the value in the temp storage
+		if err := ts.insert(ft, key, ftv); err != nil {
+			return err
+		}
+	}
 	return nil
 }

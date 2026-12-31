@@ -19,6 +19,13 @@ func (c *Cache) SearchWithKey(sp SearchParams) ([]map[string]any, error) {
 		return []map[string]any{}, errors.New("invalid key")
 	case len(sp.Query) == 0:
 		return []map[string]any{}, errors.New("invalid query")
+	case sp.Limit < 0:
+		return []map[string]any{}, errors.New("invalid limit")
+	}
+
+	// If no limit is provided, set it to 10
+	if sp.Limit == 0 {
+		sp.Limit = 10
 	}
 
 	// Set the query to lowercase
@@ -45,17 +52,13 @@ func (c *Cache) searchWithKey(sp SearchParams) []map[string]any {
 
 	// Iterate over the query result
 	for _, item := range c.data {
-		for _, v := range item {
-			if len(result) >= sp.Limit {
-				return result
-			}
+		if len(result) >= sp.Limit {
+			return result
+		}
 
-			// Check if the value contains the query
-			if v, ok := v.(string); ok {
-				if strings.Contains(strings.ToLower(v), sp.Query) {
-					result = append(result, item)
-				}
-			}
+		// Check if the value contains the query
+		if v, ok := item[sp.Key].(string); ok && strings.Contains(strings.ToLower(v), sp.Query) {
+			result = append(result, item)
 		}
 	}
 

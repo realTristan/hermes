@@ -2,6 +2,7 @@ package hermes
 
 import (
 	"errors"
+	"maps"
 
 	utils "github.com/realTristan/hermes/utils"
 )
@@ -75,7 +76,7 @@ func (c *Cache) InfoForTesting() (map[string]any, error) {
 func (c *Cache) infoForTesting() (map[string]any, error) {
 	var info map[string]any = map[string]any{
 		"keys": len(c.data),
-		"data": c.data,
+		"data": maps.Clone(c.data),
 	}
 
 	// Check if the cache full-text has been initialized
@@ -91,8 +92,8 @@ func (c *Cache) infoForTesting() (map[string]any, error) {
 			"keys":    len(c.ft.storage),
 			"index":   c.ft.index,
 			"size":    size,
-			"storage": c.ft.storage,
-			"indices": c.ft.indices,
+			"storage": c.ft.copyStorage(),
+			"indices": maps.Clone(c.ft.indices),
 		}
 	}
 

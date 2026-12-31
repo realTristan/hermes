@@ -8,7 +8,9 @@ package hermes
 func (c *Cache) FTSequenceIndices() {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
-	c.ft.sequenceIndices()
+	if c.ft != nil {
+		c.ft.sequenceIndices()
+	}
 }
 
 // When you delete a number of keys from the cache, the index remains
@@ -18,48 +20,33 @@ func (c *Cache) FTSequenceIndices() {
 // This function is not thread-safe, and should only be called from
 // an exported function.
 func (ft *FullText) sequenceIndices() {
-	// Store the temp variables
 	var (
-		tempIndices map[int]string = make(map[int]string)
-		tempindex   int            = 0
-		tempKeys    map[string]int = make(map[string]int)
+		newIndices map[int]int    = make(map[int]int, len(ft.indices))
+		indices    map[int]string = make(map[int]string, len(ft.indices))
 	)
 
-	// Fill the temp indices by iterating over the current
-	// indices and adding them to the tempIndices map
-	for _, value := range ft.indices {
-		tempIndices[tempindex] = value
-		tempindex++
+	// Assign the new indices. Going through them in ascending
+	// order keeps the slices in the storage sorted.
+	for i, index := range ft.sortedIndices() {
+		var key string = ft.indices[index]
+		newIndices[index] = i
+		indices[i] = key
+		ft.keys[key] = i
 	}
 
-	// Fill the temp keys with the opposites of ft.indices
-	for key, value := range tempIndices {
-		tempKeys[value] = key
-	}
-
-	// Iterate over the ft storage
+	// Replace the indices in the storage
 	for word, data := range ft.storage {
-		// Check if the data is []int or int
-		if v, ok := data.(int); ok {
-			ft.storage[word] = tempKeys[ft.indices[v]]
-			continue
-		}
-
-		// If the data is []int, loop through the slice
-		if keys, ok := data.([]int); !ok {
-			for i := 0; i < len(keys); i++ {
-				var index int = keys[i]
-
-				// Get the key from the old indices
-				var key string = ft.indices[index]
-
-				// Set the new index
-				ft.storage[word].([]int)[i] = tempKeys[key]
+		switch v := data.(type) {
+		case int:
+			ft.storage[word] = newIndices[v]
+		case []int:
+			for i := range v {
+				v[i] = newIndices[v[i]]
 			}
 		}
 	}
 
-	// Set the old variables to the new variables
-	ft.indices = tempIndices
-	ft.index = tempindex
+	// Update the ft indices and index
+	ft.indices = indices
+	ft.index = len(indices)
 }

@@ -7,7 +7,8 @@ package hermes
 //   - key: A string representing the key to retrieve the value for.
 //
 // Returns:
-//   - A map[string]any representing the value associated with the given key in the cache.
+//   - A map[string]any representing the value associated with the given key in the cache, or nil if the key doesn't exist.
+//     This is the map stored in the cache. It must not be modified, use Delete and Set to change a value.
 func (c *Cache) Get(key string) map[string]any {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()

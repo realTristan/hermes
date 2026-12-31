@@ -2,7 +2,6 @@ package hermes
 
 import (
 	"errors"
-	"strings"
 
 	utils "github.com/realTristan/hermes/utils"
 )
@@ -16,7 +15,10 @@ import (
 //   - []map[string]any: A slice of maps where each map represents a data record that matches the given query.
 //     The keys of the map correspond to the column names of the data that were searched and returned in the result.
 //   - error: An error if the query or limit is invalid or if the full-text is not initialized.
-func (c Cache) SearchOneWord(sp SearchParams) ([]map[string]any, error) {
+func (c *Cache) SearchOneWord(sp SearchParams) ([]map[string]any, error) {
+	// Lowercase the query, and remove any extra whitespace
+	sp.Query = utils.NormalizeQuery(sp.Query)
+
 	// If the query is empty, return an error
 	if len(sp.Query) == 0 {
 		return []map[string]any{}, errors.New("invalid query")
@@ -25,6 +27,8 @@ func (c Cache) SearchOneWord(sp SearchParams) ([]map[string]any, error) {
 	// If no limit is provided, set it to 10
 	if sp.Limit == 0 {
 		sp.Limit = 10
+	} else if sp.Limit < 0 {
+		return []map[string]any{}, errors.New("invalid limit")
 	}
 
 	// Lock the mutex
@@ -49,9 +53,6 @@ func (c Cache) SearchOneWord(sp SearchParams) ([]map[string]any, error) {
 //   - []map[string]any: A slice of maps where each map represents a data record that matches the given query.
 //     The keys of the map correspond to the column names of the data that were searched and returned in the result.
 func (c *Cache) searchOneWord(sp SearchParams) []map[string]any {
-	// Set the query to lowercase
-	sp.Query = strings.ToLower(sp.Query)
-
 	// Define variables
 	var result []map[string]any = []map[string]any{}
 
@@ -62,36 +63,36 @@ func (c *Cache) searchOneWord(sp SearchParams) []map[string]any {
 	}
 
 	// Define a map to store the indices that have already been added
-	var alreadyAdded map[int]int = map[int]int{}
+	var alreadyAdded map[int]struct{} = map[int]struct{}{}
 
-	// Loop through the cache keys
-	for k, v := range c.ft.storage {
+	// Loop through the words
+	for _, word := range c.ft.words {
 		switch {
 		case len(result) >= sp.Limit:
 			return result
-		case !utils.Contains(k, sp.Query):
+		case !utils.Contains(word, sp.Query):
 			continue
 		}
 
 		// Loop through the cache indices
-		if index, ok := v.(int); ok {
+		if index, ok := c.ft.storage[word].(int); ok {
 			if _, ok := alreadyAdded[index]; ok {
 				continue
 			}
 			result = append(result, c.data[c.ft.indices[index]])
-			alreadyAdded[index] = 0
+			alreadyAdded[index] = struct{}{}
 			continue
 		}
 
-		var indices []int = v.([]int)
-		for j := 0; j < len(indices); j++ {
+		var indices []int = c.ft.storage[word].([]int)
+		for j := 0; j < len(indices) && len(result) < sp.Limit; j++ {
 			if _, ok := alreadyAdded[indices[j]]; ok {
 				continue
 			}
 
 			// Else, append the index to the result
 			result = append(result, c.data[c.ft.indices[indices[j]]])
-			alreadyAdded[indices[j]] = 0
+			alreadyAdded[indices[j]] = struct{}{}
 		}
 	}
 
@@ -109,26 +110,13 @@ func (c *Cache) searchOneWord(sp SearchParams) []map[string]any {
 // Returns:
 //   - A slice of map[string]any representing the search results.
 func (c *Cache) searchOneWordStrict(result []map[string]any, sp SearchParams) []map[string]any {
-	// Check if the query is in the cache
-	if _, ok := c.ft.storage[sp.Query]; !ok {
-		return result
-	}
-
-	// If there's only one result
-	if v, ok := c.ft.storage[sp.Query].(int); ok {
-		return []map[string]any{c.data[c.ft.indices[v]]}
-	}
-
-	// Loop through the indices
-	for i := 0; i < len(c.ft.storage[sp.Query].([]int)); i++ {
-		if len(result) >= sp.Limit {
-			return result
+	switch v := c.ft.storage[sp.Query].(type) {
+	case int:
+		result = append(result, c.data[c.ft.indices[v]])
+	case []int:
+		for i := 0; i < len(v) && i < sp.Limit; i++ {
+			result = append(result, c.data[c.ft.indices[v[i]]])
 		}
-		var (
-			index int    = c.ft.storage[sp.Query].([]int)[i]
-			key   string = c.ft.indices[index]
-		)
-		result = append(result, c.data[key])
 	}
 
 	// Return the result

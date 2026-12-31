@@ -23,11 +23,8 @@ func (c *Cache) SearchValues(sp SearchParams) ([]map[string]any, error) {
 	// If no limit is provided, set it to 10
 	if sp.Limit == 0 {
 		sp.Limit = 10
-	}
-
-	// If no schema is provided, set it to all columns
-	if len(sp.Schema) == 0 {
-		sp.Schema = make(map[string]bool)
+	} else if sp.Limit < 0 {
+		return []map[string]any{}, errors.New("invalid limit")
 	}
 
 	// Set the query to lowercase
@@ -55,20 +52,21 @@ func (c *Cache) searchValues(sp SearchParams) []map[string]any {
 
 	// Iterate over the query result
 	for _, item := range c.data {
+		if len(result) >= sp.Limit {
+			return result
+		}
+
 		// Iterate over the keys and values for the data for that index
 		for key, value := range item {
-			switch {
-			case len(result) >= sp.Limit:
-				return result
-			case !sp.Schema[key]:
+			// If no schema is provided, search in all of the columns
+			if len(sp.Schema) > 0 && !sp.Schema[key] {
 				continue
 			}
 
 			// Check if the value contains the query
-			if v, ok := value.(string); ok {
-				if strings.Contains(strings.ToLower(v), sp.Query) {
-					result = append(result, item)
-				}
+			if v, ok := value.(string); ok && strings.Contains(strings.ToLower(v), sp.Query) {
+				result = append(result, item)
+				break
 			}
 		}
 	}

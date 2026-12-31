@@ -66,5 +66,9 @@ func (c *Cache) FTClean() error {
 //   - None
 func (ft *FullText) clean() {
 	ft.storage = make(map[string]any)
+	ft.words = nil
 	ft.indices = make(map[int]string)
+	ft.keys = make(map[string]int)
+	ft.fields = make(map[string][]string)
+	ft.index = 0
 }

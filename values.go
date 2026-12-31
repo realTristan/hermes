@@ -5,6 +5,7 @@ package hermes
 //
 // Returns:
 //   - A slice of map[string]any representing all the values in the cache.
+//     These are the maps stored in the cache. They must not be modified.
 func (c *Cache) Values() []map[string]any {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()

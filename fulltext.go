@@ -2,6 +2,8 @@ package hermes
 
 import (
 	"errors"
+	"maps"
+	"slices"
 
 	utils "github.com/realTristan/hermes/utils"
 )
@@ -10,19 +12,45 @@ import (
 // The index is used to enable full-text search on the data in the cache.
 //
 // Fields:
-//   - storage (map[string]any): A map that stores the indices of the entries in the cache that contain each word in the full-text index. The keys of the map are strings that represent the words in the index, and the values are slices of integers that represent the indices of the entries in the cache that contain the word.
-//   - indices (map[int]string): A map that stores the words in the full-text index. The keys of the map are integers that represent the indices of the words in the index, and the values are strings that represent the words.
-//   - index (int): An integer that represents the current index of the full-text index. This is used to assign unique indices to new words as they are added to the index.
-//   - maxSize (int): An integer that represents the maximum number of words that can be stored in the full-text index.
-//   - maxBytes (int): An integer that represents the maximum size of the text that can be stored in the full-text index, in bytes.
-//   - minWordLength (int): An integer that represents the minimum length of a word that can be stored in the full-text index.
+//   - storage (map[string]any): Maps each word to the indices of the cache entries that contain it. The value is an int if there is only one entry, and a []int otherwise.
+//   - words ([]string): The words in the storage, in the order they were inserted. Iterating over this is faster than iterating over the storage map, and keeps the search results in a stable order.
+//   - indices (map[int]string): Maps each index to its cache key.
+//   - keys (map[string]int): Maps each cache key to its index.
+//   - fields (map[string][]string): Maps each cache key to the names of its full-text fields. Used for re-indexing the data.
+//   - index (int): The last index that was assigned to a cache key.
+//   - maxSize (int): The maximum number of words that can be stored in the full-text index. There is no limit if this is less than one.
+//   - maxBytes (int): The maximum size of the full-text index, in bytes. There is no limit if this is less than one.
+//   - minWordLength (int): The minimum length of a word that can be stored in the full-text index, in bytes.
 type FullText struct {
-	storage       map[string]any // either []int or int
+	storage       map[string]any
+	words         []string
 	indices       map[int]string
+	keys          map[string]int
+	fields        map[string][]string
 	index         int
 	maxSize       int
 	maxBytes      int
 	minWordLength int
+}
+
+// newFullText is a function that creates an empty FullText object.
+// Parameters:
+//   - maxSize (int): The maximum number of words to store.
+//   - maxBytes (int): The maximum number of bytes to store.
+//   - minWordLength (int): The minimum word length to store.
+//
+// Returns:
+//   - (*FullText): A pointer to the newly created FullText object.
+func newFullText(maxSize int, maxBytes int, minWordLength int) *FullText {
+	return &FullText{
+		storage:       make(map[string]any),
+		indices:       make(map[int]string),
+		keys:          make(map[string]int),
+		fields:        make(map[string][]string),
+		maxSize:       maxSize,
+		maxBytes:      maxBytes,
+		minWordLength: minWordLength,
+	}
 }
 
 // FTIsInitialized is a method of the Cache struct that returns a boolean value indicating whether the full-text index is initialized.
@@ -68,7 +96,7 @@ func (c *Cache) FTSetMaxBytes(maxBytes int) error {
 	// Check if the current size of the storage is greater than the new max size
 	if i, err := utils.Size(c.ft.storage); err != nil {
 		return err
-	} else if i > maxBytes {
+	} else if maxBytes > 0 && i > maxBytes {
 		return errors.New("the current size of the full-text storage is greater than the new max size")
 	}
 
@@ -105,7 +133,7 @@ func (c *Cache) FTSetMaxSize(maxSize int) error {
 	}
 
 	// Check if the current size of the storage is greater than the new max size
-	if len(c.ft.storage) > maxSize {
+	if maxSize > 0 && len(c.ft.storage) > maxSize {
 		return errors.New("the current size of the full-text storage is greater than the new max size")
 	}
 
@@ -121,7 +149,7 @@ func (c *Cache) FTSetMaxSize(maxSize int) error {
 //   - minWordLength (int): An integer representing the minimum word length.
 //
 // Returns:
-//   - error: An error if the full-text search is not initialized or if the new minimum word length is greater than the maximum word length.
+//   - error: An error if the full-text search is not initialized, or if a storage limit is reached because of the shorter words that now have to be stored. The full-text index doesn't change if there's an error.
 func (c *Cache) FTSetMinWordLength(minWordLength int) error {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
@@ -136,26 +164,48 @@ func (c *Cache) FTSetMinWordLength(minWordLength int) error {
 		return nil
 	}
 
-	// If the new min word length is greater than the max
-	// word length, reset the ft
-	if minWordLength > c.ft.minWordLength {
-		return c.ftInit(c.ft.maxBytes, c.ft.maxSize, minWordLength)
-	}
-
-	// Set the minWordLength field
-	c.ft.minWordLength = minWordLength
-
-	// Iterate over the ft storage
-	for word := range c.ft.storage {
-		// Check if the word length is less than the min word length
-		if len(word) < minWordLength {
-			// Delete the word from the ft storage
-			delete(c.ft.storage, word)
+	// Rebuild the index using the new min word length. The full-text fields
+	// that were set are already plain strings by now, so use the stored field
+	// names to find them.
+	var (
+		ft *FullText    = newFullText(c.ft.maxSize, c.ft.maxBytes, minWordLength)
+		ts *TempStorage = NewTempStorage(ft)
+	)
+	for _, index := range c.ft.sortedIndices() {
+		var key string = c.ft.indices[index]
+		for _, field := range c.ft.fields[key] {
+			if v, ok := c.data[key][field].(string); !ok {
+				continue
+			} else if err := ts.insert(ft, key, v); err != nil {
+				return err
+			}
 		}
 	}
+	ts.updateFullText(ft)
+	ft.fields = c.ft.fields
+	c.ft = ft
 
 	// Return no error
 	return nil
+}
+
+// sortedIndices is a method of the FullText struct that returns the indices of all the entries, in ascending order.
+// This function is not thread-safe, and should only be called from an exported function.
+func (ft *FullText) sortedIndices() []int {
+	return slices.Sorted(maps.Keys(ft.indices))
+}
+
+// copyStorage is a method of the FullText struct that returns a deep copy of the storage map.
+// This function is not thread-safe, and should only be called from an exported function.
+func (ft *FullText) copyStorage() map[string]any {
+	var storage map[string]any = make(map[string]any, len(ft.storage))
+	for word, data := range ft.storage {
+		if indices, ok := data.([]int); ok {
+			data = slices.Clone(indices)
+		}
+		storage[word] = data
+	}
+	return storage
 }
 
 // FTStorage is a method of the Cache struct that returns a copy of the full-text index storage map.
@@ -164,7 +214,7 @@ func (c *Cache) FTSetMinWordLength(minWordLength int) error {
 // This method is thread-safe.
 //
 // Returns:
-//   - map[string][]int: A copy of the full-text index storage map.
+//   - map[string]any: A copy of the full-text index storage map. Each value is either an int or a []int.
 //   - error: An error object. If no error occurs, this will be nil.
 func (c *Cache) FTStorage() (map[string]any, error) {
 	c.mutex.RLock()
@@ -175,11 +225,8 @@ func (c *Cache) FTStorage() (map[string]any, error) {
 		return nil, errors.New("full text is not initialized")
 	}
 
-	// Copy the storage map
-	var copy map[string]any = c.ft.storage
-
-	// Return the copy
-	return copy, nil
+	// Return a copy of the storage map
+	return c.ft.copyStorage(), nil
 }
 
 // FTStorageSize is a method of the Cache struct that returns the size of the full-text index storage in bytes.
