@@ -3,6 +3,8 @@ package utils
 import (
 	"encoding/json"
 	"errors"
+
+	"github.com/realTristan/hermes/cloud/internal/operations"
 )
 
 // Params is a struct that represents the query parameters.
@@ -23,6 +25,7 @@ func ParseParams(msg []byte) (*Params, error) {
 	if err := json.Unmarshal(msg, &data.values); err != nil {
 		return nil, err
 	}
+
 	return data, nil
 }
 
@@ -40,11 +43,56 @@ func (p *Params) Get(key string) any {
 // Returns:
 //   - (string, error): The value of the "function" query parameter and an error if the parameter is not provided or is not a string, or nil if successful.
 func (p *Params) GetFunction() (string, error) {
-	if f, ok := p.Get("function").(string); !ok {
+	function, ok := p.Get(operations.FunctionParam).(string)
+	if !ok {
 		return "", errors.New("no function provided")
-	} else {
-		return f, nil
 	}
+
+	return function, nil
+}
+
+// String is a method of the Params struct that returns a parameter with text.
+// Parameters:
+//   - name (string): The name of the parameter.
+//
+// Returns:
+//   - string: The value, or an empty string if it's missing or has another type.
+func (p *Params) String(name string) string {
+	value, _ := p.Get(name).(string)
+
+	return value
+}
+
+// Int is a method of the Params struct that returns a parameter with a number.
+// Parameters:
+//   - name (string): The name of the parameter.
+//
+// Returns:
+//   - int: The number.
+//   - error: An error if the parameter is missing, or isn't a whole number that fits in an int.
+func (p *Params) Int(name string) (int, error) {
+	number, ok := p.Get(name).(float64)
+	if !ok || float64(int(number)) != number {
+		return 0, operations.InvalidParam(name)
+	}
+
+	return int(number), nil
+}
+
+// Bool is a method of the Params struct that returns a parameter that is either true or false.
+// Parameters:
+//   - name (string): The name of the parameter.
+//
+// Returns:
+//   - bool: The value.
+//   - error: An error if the parameter is missing or isn't a boolean.
+func (p *Params) Bool(name string) (bool, error) {
+	value, ok := p.Get(name).(bool)
+	if !ok {
+		return false, operations.InvalidParam(name)
+	}
+
+	return value, nil
 }
 
 // GetKeyParam is a function that retrieves the value of the "key" query parameter from a Params struct.
@@ -53,12 +101,15 @@ func (p *Params) GetFunction() (string, error) {
 //
 // Returns:
 //   - (string, error): The value of the "key" query parameter and an error if the parameter is not provided or is not a string, or nil if successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the String method of the Params struct.
 func GetKeyParam(p *Params) (string, error) {
-	if k, ok := p.Get("key").(string); !ok || len(k) == 0 {
+	var key string = p.String(operations.KeyParam)
+	if len(key) == 0 {
 		return "", errors.New("no key provided")
-	} else {
-		return k, nil
 	}
+
+	return key, nil
 }
 
 // GetQueryParam is a function that retrieves the value of the "query" query parameter from a Params struct.
@@ -67,12 +118,15 @@ func GetKeyParam(p *Params) (string, error) {
 //
 // Returns:
 //   - (string, error): The value of the "query" query parameter and an error if the parameter is not provided or is not a string, or nil if successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the String method of the Params struct.
 func GetQueryParam(p *Params) (string, error) {
-	if q, ok := p.Get("query").(string); !ok || len(q) == 0 {
+	var query string = p.String(operations.QueryParam)
+	if len(query) == 0 {
 		return "", errors.New("no query provided")
-	} else {
-		return q, nil
 	}
+
+	return query, nil
 }
 
 // GetValueParam is a generic function that retrieves the value of the "value" query parameter from a Params struct and decodes it into a provided value.
@@ -82,15 +136,10 @@ func GetQueryParam(p *Params) (string, error) {
 //
 // Returns:
 //   - error: An error if the decoding fails or the "value" query parameter is not provided or is not a string, or nil if successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the String method of the Params struct, and Decode the result.
 func GetValueParam[T any](p *Params, value *T) error {
-	if s, ok := p.Get("value").(string); !ok || len(s) == 0 {
-		return errors.New("invalid value")
-	} else {
-		if err := Decode(s, &value); err != nil {
-			return err
-		}
-	}
-	return nil
+	return operations.Encoded(p, operations.ValueParam, &value)
 }
 
 // GetMaxSizeParam is a function that retrieves the value of the "maxsize" query parameter from a Params struct and stores it in a provided integer pointer.
@@ -100,13 +149,12 @@ func GetValueParam[T any](p *Params, value *T) error {
 //
 // Returns:
 //   - error: An error if the "maxsize" query parameter is not provided or is not a float64, or nil if successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the Int method of the Params struct.
 func GetMaxSizeParam(p *Params, maxSize *int) error {
-	if i, ok := p.Get("maxsize").(float64); !ok {
-		return errors.New("invalid maxsize")
-	} else {
-		*maxSize = int(i)
-	}
-	return nil
+	value, err := p.Int(operations.MaxSizeParam)
+
+	return operations.Store(maxSize, value, err)
 }
 
 // GetMaxBytesParam is a function that retrieves the value of the "maxbytes" query parameter from a Params struct and stores it in a provided integer pointer.
@@ -116,13 +164,12 @@ func GetMaxSizeParam(p *Params, maxSize *int) error {
 //
 // Returns:
 //   - error: An error if the "maxbytes" query parameter is not provided or is not a float64, or nil if successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the Int method of the Params struct.
 func GetMaxBytesParam(p *Params, maxBytes *int) error {
-	if i, ok := p.Get("maxbytes").(float64); !ok {
-		return errors.New("invalid maxbytes")
-	} else {
-		*maxBytes = int(i)
-	}
-	return nil
+	value, err := p.Int(operations.MaxBytesParam)
+
+	return operations.Store(maxBytes, value, err)
 }
 
 // GetMinWordLengthParam is a function that retrieves the value of the "minwordlength" query parameter from a Params struct and stores it in a provided integer pointer.
@@ -132,13 +179,12 @@ func GetMaxBytesParam(p *Params, maxBytes *int) error {
 //
 // Returns:
 //   - error: An error if the "minwordlength" query parameter is not provided or is not a float64, or nil if successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the Int method of the Params struct.
 func GetMinWordLengthParam(p *Params, minWordLength *int) error {
-	if i, ok := p.Get("minwordlength").(float64); !ok {
-		return errors.New("invalid minwordlength")
-	} else {
-		*minWordLength = int(i)
-	}
-	return nil
+	value, err := p.Int(operations.MinWordLengthParam)
+
+	return operations.Store(minWordLength, value, err)
 }
 
 // GetJSONParam is a generic function that retrieves the value of the "json" query parameter from a Params struct and decodes it into a provided value.
@@ -148,13 +194,10 @@ func GetMinWordLengthParam(p *Params, minWordLength *int) error {
 //
 // Returns:
 //   - error: An error if the decoding fails or the "json" query parameter is not provided or is not a string, or nil if successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the String method of the Params struct, and Decode the result.
 func GetJSONParam[T any](p *Params, json *T) error {
-	if s, ok := p.Get("json").(string); !ok || len(s) == 0 {
-		return errors.New("invalid json")
-	} else if err := Decode(s, &json); err != nil {
-		return err
-	}
-	return nil
+	return operations.Encoded(p, operations.JSONParam, &json)
 }
 
 // GetSchemaParam is a function that retrieves the value of the "schema" query parameter from a Params struct and decodes it into a provided map of string-boolean pairs.
@@ -164,13 +207,10 @@ func GetJSONParam[T any](p *Params, json *T) error {
 //
 // Returns:
 //   - error: An error if the decoding fails or the "schema" query parameter is not provided or is not a string, or nil if successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the String method of the Params struct, and Decode the result.
 func GetSchemaParam(p *Params, schema *map[string]bool) error {
-	if s, ok := p.Get("schema").(string); !ok || len(s) == 0 {
-		return errors.New("invalid schema")
-	} else if err := Decode(s, schema); err != nil {
-		return err
-	}
-	return nil
+	return operations.Encoded(p, operations.SchemaParam, schema)
 }
 
 // GetLimitParam is a function that retrieves the value of the "limit" query parameter from a Params struct and stores it in a provided integer pointer.
@@ -180,13 +220,12 @@ func GetSchemaParam(p *Params, schema *map[string]bool) error {
 //
 // Returns:
 //   - error: An error if the "limit" query parameter is not provided or is not a float64, or nil if successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the Int method of the Params struct.
 func GetLimitParam(p *Params, limit *int) error {
-	if i, ok := p.Get("limit").(float64); !ok {
-		return errors.New("invalid limit")
-	} else {
-		*limit = int(i)
-	}
-	return nil
+	value, err := p.Int(operations.LimitParam)
+
+	return operations.Store(limit, value, err)
 }
 
 // GetStrictParam is a function that retrieves the value of the "strict" query parameter from a Params struct and stores it in a provided boolean pointer.
@@ -196,11 +235,10 @@ func GetLimitParam(p *Params, limit *int) error {
 //
 // Returns:
 //   - error: An error if the "strict" query parameter is not provided or is not a boolean, or nil if successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the Bool method of the Params struct.
 func GetStrictParam(p *Params, strict *bool) error {
-	if b, ok := p.Get("strict").(bool); !ok {
-		return errors.New("invalid strict")
-	} else {
-		*strict = b
-	}
-	return nil
+	value, err := p.Bool(operations.StrictParam)
+
+	return operations.Store(strict, value, err)
 }

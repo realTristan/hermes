@@ -18,12 +18,60 @@ Access the hermes cache functions via websocket.
 pip install hermescloud
 ```
 
+To install the wrapper from this repository, run this after cloning it.
+```
+pip install ./cloud/wrappers/python
+```
+
+# Running it locally
+You need [Go](https://go.dev/dl/) 1.21 or newer. Hermes uses Go 1.27, which older versions download by themselves.
+```
+git clone https://github.com/realTristan/hermes.git
+cd hermes
+```
+
+Build everything and run the tests. `./...` doesn't include the server, because it's a separate module.
+```
+go build ./... ./cloud/app/server/...
+go test ./... ./cloud/app/server/...
+```
+Add `-race` to check for data races. This needs a C compiler.
+
+Run the benchmarks with the dataset in testing/data
+```
+go test -run '^$' -bench . . ./nocache
+```
+
+Run an example. It has to be started from its own folder, because the path to the dataset is relative.
+```
+cd examples/basic
+go run .
+```
+
+Start the websocket server on port 3000 from the main folder. Clients connect to ws://localhost:3000/ws/hermes, one at a time. The data is only stored in memory, so it's gone once the server stops.
+```
+go run ./cloud/app/server serve -p 3000
+```
+
+The website is in its own folder, and needs [Node.js](https://nodejs.org). Its README shows how to run it.
+
+# Security
+The websocket and HTTP servers don't have any authentication. Anyone who can connect to them can read, change and delete everything in the cache, so don't expose them to the internet without putting your own authentication in front of them.
+
+- The server only listens on 127.0.0.1, so other computers can't connect. Use `-host 0.0.0.0` to let them. The docker image does this, but docker-compose only publishes the port on 127.0.0.1.
+- Websites can only connect to the websocket if they're on the same host as the server, because browsers would otherwise let any website connect to a server on your computer. To allow others, use `socket.SetRouterWithConfig` with `AllowedOrigins`. This is also needed if a proxy changes the Host header. Clients that aren't browsers aren't affected.
+- A websocket message can be up to 32MB. Use `MaxMessageSize` to change this. For the HTTP API, use the `BodyLimit` and `ReadBufferSize` settings from fiber. It reads the values from the url, so they have to fit in `ReadBufferSize`, which is 4KB by default.
+- The server closes connections that take over 10 seconds to send their request, or 30 seconds to receive a websocket response. If you use your own fiber app, set its `ReadTimeout`.
+- The HTTP API doesn't check which website a request comes from. If you use it, add fiber's CSRF or your own authentication middleware before calling `api.SetRoutes`.
+
 # What is Hermes?
 Hermes is an extremely fast full-text search and caching framework written in Go.
-Hermes has a cache algorithm where you can set, get, store, etc. keys and values into the cache, and a no-cache algorithm that reads data from an array or json file and uses an array to store data. Both of these algorithms provide full-text search query speeds from 10µs to 300µs.
+Hermes has a cache algorithm where you can set, get, store, etc. keys and values into the cache, and a no-cache algorithm that reads data from an array or json file and uses an array to store data. Both of these algorithms provide full-text search query speeds from 1µs to 300µs.
 
 # Example of NoCache
-If you want to use only the full-text-search features, then import hermes/nocache. Load the data using a .json file or array of maps. No Cache is much faster than the With-Cache algorithm, but you can't update the data.
+If you want to use only the full-text-search features, then import hermes/nocache. Load the data using a .json file or array of maps. No Cache loads faster and uses less memory than the With-Cache algorithm, but you can't update the data.
+
+A query with one word returns the entries that have a word containing it, or that exact word if Strict is true. A query with more than one word returns the entries that have a value containing the entire query, where the first word has to be a full word. The maps that are returned are the ones that Hermes stores, so don't modify them. This is the same for both algorithms.
 
 ## Code
 ```go
@@ -31,21 +79,26 @@ package main
 
 import (
   "fmt"
-  "time"
 
   hermes "github.com/realTristan/hermes/nocache"
 )
 
 func main() {
-  // Initialize the full-text cache
-  var ft, _ = hermes.InitWithJson("data.json")
+  // Initialize the full-text cache, MinWordLength: 3
+  ft, err := hermes.InitWithJson("data.json", 3)
+  if err != nil {
+    panic(err)
+  }
 
   // Search for a word in the cache
-  var res, _ = ft.Search(hermes.SearchParams{
+  res, err := ft.Search(hermes.SearchParams{
     Query:  "tristan",
     Limit:  100,
     Strict: false,
   })
+  if err != nil {
+    panic(err)
+  }
 
   fmt.Println(res)
 }
@@ -56,13 +109,14 @@ func main() {
 Dataset Map Entries: 4,115
 Dataset Total Words: 208,092
 Dataset Map Size: ≈ 2.3MB
+CPU: Intel Xeon @ 2.30GHz, median of 10 runs
 
-Query: Computer, Limit: 100, Strict: False => 36.5µs
-Query: Computer, Limit: 100, Strict: True => 12.102µs
+Query: Computer, Limit: 100, Strict: False => 3.4µs
+Query: Computer, Limit: 100, Strict: True => 1.2µs
 ```
 
 ### data.json
-Used with hermes.InitWithJson()
+Used with hermes.InitWithJson(). Only the values with `$hermes.full_text` are added to the index. In Go, use hermes.WithFT() to create them for hermes.InitWithMapSlice().
 ```json
 [
   {
@@ -70,13 +124,15 @@ Used with hermes.InitWithJson()
     "name": {
       "$hermes.full_text": true,
       "$hermes.value": "Tristan Simpson"
-    },
-  },
+    }
+  }
 ]
 ```
 
 # With-Cache Example
-The with-cache algorithm is notably slower than the no-cache algorithm. Why? Because the with-cache algorithm uses maps to store data and not an array. Import hermes directly to use the with-cache features.
+The with-cache algorithm lets you set and delete data at any time. It uses more memory than the no-cache algorithm, because it uses a map to store the data and not an array. Import hermes directly to use the with-cache features.
+
+A key can only be set once. To change a value, delete the key before setting it again.
 
 ## Code
 ```go
@@ -84,7 +140,7 @@ package main
 
 import (
   "fmt"
-  "time"
+
   hermes "github.com/realTristan/hermes"
 )
 
@@ -93,13 +149,17 @@ func main() {
   cache := hermes.InitCache()
 
   // MaxSize: 10, MaxBytes: -1 (no limit), MinWordLength: 3
-  cache.FTInit(10, -1, 3)
+  if err := cache.FTInit(10, -1, 3); err != nil {
+    panic(err)
+  }
 
   // Set the value in the cache
-  cache.Set("user_id", map[string]any{
-    "name":       cache.WithFT("tristan"),
-    "age":        17,
-  })
+  if err := cache.Set("user_id", map[string]any{
+    "name": cache.WithFT("tristan"),
+    "age":  17,
+  }); err != nil {
+    panic(err)
+  }
 
   // Search for a word in the cache and print the result
   result, err := cache.Search(hermes.SearchParams{
@@ -107,6 +167,9 @@ func main() {
     Limit:  100,
     Strict: false,
   })
+  if err != nil {
+    panic(err)
+  }
 
   fmt.Println(result)
 }
@@ -117,13 +180,14 @@ func main() {
 Dataset Map Entries: 4,115
 Dataset Total Words: 208,092
 Dataset Map Size: ≈ 2.3MB
+CPU: Intel Xeon @ 2.30GHz, median of 10 runs
 
-Query: Computer, Limit: 100, Strict: False => 263.7µs
-Query: Computer, Limit: 100, Strict: True => 40.84µs
+Query: Computer, Limit: 100, Strict: False => 3.8µs
+Query: Computer, Limit: 100, Strict: True => 1.2µs
 ```
 
 ### data.json
-Used with cache.FTInitWithJson()
+Used with cache.FTInitWithJson(). Only the values with `$hermes.full_text` are added to the index. In Go, use cache.WithFT() to create them.
 ```json
 {
   "user_id": {
@@ -131,19 +195,30 @@ Used with cache.FTInitWithJson()
     "name": {
       "$hermes.full_text": true,
       "$hermes.value": "Tristan Simpson"
-    },
-  },
+    }
+  }
 }
 ```
 
-# Hermes Cloud App
-## Install
+# Memory
+This is how much memory the dataset in testing/data uses, compared to the version before the index was changed to a single byte slice with 32-bit ids.
+
+| | With-Cache | No-Cache |
+| --- | --- | --- |
+| Everything, after loading | 9.1MB => 5.6MB | 7.6MB => 4.9MB |
+| Only the full-text index | 4.9MB => 1.5MB | 3.8MB => 1.1MB |
+| Highest while loading | 26MB => 12MB | 24MB => 11MB |
+
+To measure it yourself, run
 ```
-Coming Soon
+go test -run '^$' -bench Memory -benchtime 3x . ./nocache
 ```
 
-## Custom Implementation
+# Hermes Cloud App
+[Running it locally](#running-it-locally) shows how to start the server. To use your own fiber app instead:
 ```go
+package main
+
 import (
   "github.com/gofiber/fiber/v2"
   hermes "github.com/realTristan/hermes"
@@ -159,550 +234,75 @@ func main() {
   socket.SetRouter(app, cache)
 
   // Listen on port 3000
-  app.Listen(":3000")
+  app.Listen("localhost:3000")
 }
 ```
 
 # Websocket API
-## Cache
-
-### [cache.set](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/set.go)
-
-#### About
-```
-Set a value in the cache with the corresponding key.
-```
-
-#### Example Request
-```go
-{
-  "function": "cache.set",
-  "key": "user_id",
-  "value": base64{
-    "name": "tristan"
-  }
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": nil
-}
-```
-
-### [cache.delete](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/delete.go)
-
-#### About
-```
-Delete the provided key, and the data correlated to it from the cache.
-```
-
-#### Example Request
-```go
-{
-  "function": "cache.delete",
-  "key": "user_id"
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": nil
-}
-```
-
-### [cache.get](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/get.go)
-
-#### About
-```
-Get data from the cache using a key.
-```
-
-#### Example Request
-```go
-{
-  "function": "cache.get",
-  "key": "user_id"
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": map[string]any
-}
-```
-
-### [cache.keys](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/keys.go)
-
-#### About
-```
-Get all of the keys in the cache.
-```
-
-#### Example Request
-```go
-{
-  "function": "cache.keys"
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": []string
-}
-```
-
-### [cache.values](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/values.go)
-
-#### About
-```
-Get all of the values in the cache.
-```
-
-#### Example Request
-```go
-{
-  "function": "cache.values"
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": []map[string]any
-}
-```
-
-### [cache.length](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/length.go)
-
-#### About
-```
-Get the amount of keys stored in the cache.
-```
-
-#### Example Request
-```go
-{
-  "function": "cache.length"
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": int
-}
-```
-
-### [cache.clean](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/clean.go)
-
-#### About
-```
-Clean all the data in the cache, and full-text storage.
-```
-
-#### Example Request
-```go
-{
-  "function": "cache.clean"
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": nil
-}
-```
-
-### [cache.info](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/info.go)
-
-#### About
-```
-Get the cache and full-text storage statistics.
-```
-
-#### Example Request
-```go
-{
-  "function": "cache.info"
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": string
-}
-```
-
-### [cache.exists](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/exists.go)
-
-#### About
-```
-Get whether a key exists in the cache.
-```
-
-#### Example Request
-```go
-{
-  "function": "cache.exists",
-  "key": "user_id"
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": bool
-}
-```
-
-## Full-Text
-
-### [ft.init](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/init.go)
-
-#### About
-```
-Intialize the full text cache.
-```
-
-#### Example Request
-```go
-{
-  "function": "ft.init",
-  "maxbytes": -1,
-  "maxsize": -1,
-  "minwordlength": 3
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": nil
-}
-```
-
-### [ft.clean](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/clean.go)
-
-#### About
-```
-Clean all of the data in the full-text storage.
-```
-
-#### Example Request
-```go
-{
-  "function": "ft.clean"
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": nil
-}
-```
-
-### [ft.search](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/search.go)
-
-#### About
-```
-Search for a query in the full-text storage.
-```
-
-#### Example Request
-```go
+Send a JSON object with the name of the function and its parameters to `ws://localhost:3000/ws/hermes`. The clients take turns: another one can only connect once the current one disconnects.
+```json
 {
   "function": "ft.search",
   "query": "tristan",
   "strict": false,
-  "limit": 10
+  "limit": 100
 }
 ```
 
-#### Response
-```go
+`value`, `json`, and `schema` are JSON objects that are encoded using base64. All the other parameters are plain strings, numbers, and booleans. If there's an error, then every function responds with
+```json
 {
-  "success": true/false, 
-  "data": []map[string]any
+  "success": false,
+  "error": "invalid query"
 }
 ```
 
-### [ft.search.oneword](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/search.go)
+The functions in these tables that return `data` respond with `{"success": true, "data": ...}`. The other ones respond with only the JSON value from the table.
 
-#### About
-```
-Search for a single word in the full-text storage.
-```
+## Cache
+| Function | Parameters | Response | About |
+| --- | --- | --- | --- |
+| `cache.set` | `key`, `value` | data: null | Set a value in the cache. The key can't be in the cache already. |
+| `cache.delete` | `key` | data: null | Delete a key and its value from the cache. |
+| `cache.get` | `key` | object | Get the value of a key. The response is null if the key doesn't exist. |
+| `cache.get.all` | | object with objects | Get all of the keys and values in the cache. |
+| `cache.keys` | | array of strings | Get all of the keys in the cache. |
+| `cache.values` | | array of objects | Get all of the values in the cache. |
+| `cache.length` | | data: number | Get the amount of keys stored in the cache. |
+| `cache.exists` | `key` | data: boolean | Get whether a key exists in the cache. |
+| `cache.clean` | | data: null | Clean all the data in the cache, and full-text storage. |
+| `cache.info` | | data: object | Get the cache and full-text storage statistics. |
+| `cache.info.testing` | | data: object | The same as cache.info, with everything that's stored. |
 
-#### Example Request
-```go
-{
-  "function": "ft.search.oneword",
-  "query": "tristan",
-  "strict": false,
-  "limit": 10
-}
-```
+## Full-Text
+| Function | Parameters | Response | About |
+| --- | --- | --- | --- |
+| `ft.init` | `maxsize`, `maxbytes`, `minwordlength` | data: null | Initialize the full-text cache. Use -1 for no limit. |
+| `ft.init.json` | `maxsize`, `maxbytes`, `minwordlength`, `json` | data: null | Initialize the full-text cache, and add an object with keys and values to it. |
+| `ft.clean` | | data: null | Clean all of the data in the full-text storage. |
+| `ft.isinitialized` | | data: boolean | Get whether the full-text storage has been initialized. |
+| `ft.search` | `query`, `strict`, `limit` | array of objects | Search for a query in the full-text storage. |
+| `ft.search.oneword` | `query`, `strict`, `limit` | array of objects | Search for a single word in the full-text storage. |
+| `ft.search.values` | `query`, `limit`, `schema` | array of objects | Search in the cache data values. (Slower) The schema has the fields to search in, for example `{"name": true}`. |
+| `ft.search.withkey` | `query`, `key`, `limit` | array of objects | Search in one field of the cache data values. This is a key of the values, and not a cache key. |
+| `ft.maxsize.set` | `maxsize` | data: null | Set the maximum amount of words in the full-text storage. |
+| `ft.maxbytes.set` | `maxbytes` | data: null | Set the maximum full-text storage size in bytes. |
+| `ft.minwordlength.set` | `minwordlength` | data: null | Set the minimum length of the words in the full-text storage. |
+| `ft.storage` | | object | Get the words in the full-text storage, with the indices of their values. |
+| `ft.storage.size` | | data: number | Get the current full-text storage size in bytes. |
+| `ft.storage.length` | | data: number | Get the current amount of words in the full-text storage. |
+| `ft.indices.sequence` | | data: null | Sequence the full-text storage indices. |
 
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": []map[string]any
-}
+# HTTP API
+`api.SetRoutes` from `github.com/realTristan/hermes/cloud/api` adds the same functions to a fiber app. The paths are in [routes.go](cloud/api/routes.go), and the parameters are in the url. The responses are the same as the ones from the websocket.
 ```
-
-### [ft.search.values](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/search.go)
-
-#### About
-```
-Search in the cache data values. (Slower)
-```
-
-#### Example Request
-```go
-{
-  "function": "ft.search.values",
-  "query": "tristan",
-  "limit": 10,
-  "schema": {
-    "key": true
-  }
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": []map[string]any
-}
-```
-
-### [ft.search.withkey](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/search.go)
-
-#### About
-```
-Search in the cache data values for a specific key.
-```
-
-#### Example Request
-```go
-{
-  "function": "ft.search.withkey",
-  "query": "tristan",
-  "key": "user_id",
-  "limit": 10
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": []map[string]any
-}
-```
-
-### [ft.maxbytes.set](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/fulltext.go)
-
-#### About
-```
-Set the maximum full-text storage size in bytes.
-```
-
-#### Example Request
-```go
-{
-  "function": "ft.maxbytes.set",
-  "maxbytes": -1
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": nil
-}
-```
-
-### [ft.maxsize.set](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/fulltext.go)
-
-#### About
-```
-Set the maximum full-text storage words allowed to be stored.
-```
-
-#### Example Request
-```go
-{
-  "function": "ft.maxsize.set",
-  "maxsize": -1
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": nil
-}
-```
-
-### [ft.storage](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/fulltext.go)
-
-#### About
-```
-Get the current full-text storage.
-```
-
-#### Example Request
-```go
-{
-  "function": "ft.storage"
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": map[string][]int
-}
-```
-
-### [ft.storage.size](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/fulltext.go)
-
-#### About
-```
-Get the current full-text storage size in bytes.
-```
-
-#### Example Request
-```go
-{
-  "function": "ft.storage.size"
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": int
-}
-```
-
-### [ft.storage.length](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/fulltext.go)
-
-#### About
-```
-Get the current full-text storage length.
-```
-
-#### Example Request
-```go
-{
-  "function": "ft.storage.length"
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": int
-}
-```
-
-### [ft.isinitialized](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/fulltext.go)
-
-#### About
-```
-Get whether the full-text storage has been initialized.
-```
-
-#### Example Request
-```go
-{
-  "function": "ft.isinitialized"
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": bool
-}
-```
-
-### [ft.indices.sequence](https://github.com/realTristan/hermes/blob/master/cloud/socket/handlers/indices.go)
-
-#### About
-```
-Sequence the full-text storage indices.
-```
-
-#### Example Request
-```go
-{
-  "function": "ft.indices.sequence"
-}
-```
-
-#### Response
-```go
-{
-  "success": true/false, 
-  "data": nil
-}
+curl -X POST 'http://localhost:3000/ft/init?maxsize=-1&maxbytes=-1&minwordlength=3'
+curl 'http://localhost:3000/ft/search?query=tristan&strict=false&limit=100'
 ```
 
 # To-do
-- Testing Files
 - More Documentation
-- More Examples
 - Wrappers for other languages
 
 # License
-MIT License
-
-Copyright (c) 2023 Tristan
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+MIT License, see [LICENSE](LICENSE).

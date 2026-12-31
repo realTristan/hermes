@@ -1,40 +1,43 @@
-from hermescloud import Cache
 import time
 
-# Create a new cache instance
-cache = Cache("localhost:3000")
+from hermescloud import Cache
 
-def main():
+SERVER_ADDRESS: str = "localhost:3000"
+USER_KEY: str = "user_id"
+USER_NAME: str = "tristan"
+SEARCH_LIMIT: int = 100
+
+
+# Set a user with a full-text name
+def set_user(cache: Cache) -> None:
+    cache.set(USER_KEY, {"name": cache.with_ft(USER_NAME)})
+
+
+# Search for the user, and print the results and duration
+def search_user(cache: Cache) -> None:
+    start_time: float = time.time()
+
+    print(cache.ft_search(USER_NAME, False, SEARCH_LIMIT, {"name": True}))
+
+    # Average: 0.0006s
+    print(f"Duration: {time.time() - start_time}s")
+
+
+def main() -> None:
+    cache = Cache(SERVER_ADDRESS)
+
     # Initialize the full-text search engine
     print(cache.ft_init(-1, -1))
 
-    # Set a value
-    cache.set("user_id", {
-        "name": {
-            "$hermes.full_text": True,
-            "$hermes.value": "tristan"
-        }
-    })
+    # Set, get, and search for a value
+    set_user(cache)
+    print(cache.get(USER_KEY))
+    search_user(cache)
 
-    # Get a value
-    print(cache.get("user_id"))
+    # Delete the value
+    print(cache.delete(USER_KEY))
+    print(cache.get(USER_KEY))
 
-    # Track the start time
-    start_time = time.time()
-
-    # Search for a value
-    print(cache.ft_search("tristan", False, 100, {
-        "name": True
-    }))
-
-    # Print the duration (average: 0.0006s)
-    print(f"Duration: {time.time() - start_time}s")
-
-    # Delete a value
-    print(cache.delete("user_id"))
-
-    # Get a value
-    print(cache.get("user_id"))
 
 # Run the main function
 if __name__ == "__main__":

@@ -1,8 +1,10 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"os"
+	"time"
 
 	utils "hermes/utils"
 
@@ -11,29 +13,62 @@ import (
 	Socket "github.com/realTristan/hermes/cloud/socket"
 )
 
+// Command line usage
+const (
+	serveCommand string = "serve"
+	usageMessage string = "incorrect usage. example: ./hermes serve -p {port} [-host {host}]"
+)
+
+// Connections that don't send their request in time are closed. These
+// don't apply to websockets once they're connected.
+const (
+	readTimeout time.Duration = 10 * time.Second
+	idleTimeout time.Duration = 60 * time.Second
+)
+
 // Main function
 func main() {
 	// Verify that the user is trying to serve the cache
-	if len(os.Args) < 1 || os.Args[1] != "serve" {
-		panic("incorrect usage. example: ./hermes serve -p {port}")
+	if !isServeCommand(os.Args) {
+		exitWithUsage()
 	}
 
 	// Get the arg data
-	var args, err = utils.GetArgData(os.Args)
+	args, err := utils.GetArgData(os.Args)
 	if err != nil || args.Port() == nil {
-		panic("incorrect usage. example: ./hermes serve -p {port}")
+		exitWithUsage()
 	}
 
-	// Get the port and json file
-	var cache *hermes.Cache = hermes.InitCache()
+	// Initialize the cache and the app
+	var (
+		cache *hermes.Cache = hermes.InitCache()
+		app   *fiber.App    = newApp(args.Network())
+	)
 
-	// Initialize a new fiber app
-	var app *fiber.App = fiber.New(fiber.Config{
-		Prefork:      false,
-		ServerHeader: "hermes",
-	})
 	Socket.SetRouter(app, cache)
 
-	// Listen on the port
-	log.Fatal(app.Listen(args.Port().(string)))
+	// Listen on the host and port
+	log.Fatal(app.Listen(args.Address()))
+}
+
+// Print how to use the command, and stop the program
+func exitWithUsage() {
+	fmt.Fprintln(os.Stderr, usageMessage)
+	os.Exit(1)
+}
+
+// Check if the arguments start with the serve command
+func isServeCommand(args []string) bool {
+	return len(args) > 1 && args[1] == serveCommand
+}
+
+// Initialize a new fiber app that listens on a network
+func newApp(network string) *fiber.App {
+	return fiber.New(fiber.Config{
+		Prefork:      false,
+		Network:      network,
+		ServerHeader: "hermes",
+		ReadTimeout:  readTimeout,
+		IdleTimeout:  idleTimeout,
+	})
 }

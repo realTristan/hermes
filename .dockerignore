@@ -1,0 +1,4 @@
+# These aren't needed to build the server
+.git
+website
+testing/data

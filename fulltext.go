@@ -1,8 +1,10 @@
 package hermes
 
 import (
-	"errors"
+	"maps"
+	"slices"
 
+	"github.com/realTristan/hermes/internal/ftindex"
 	utils "github.com/realTristan/hermes/utils"
 )
 
@@ -10,216 +12,215 @@ import (
 // The index is used to enable full-text search on the data in the cache.
 //
 // Fields:
-//   - storage (map[string]any): A map that stores the indices of the entries in the cache that contain each word in the full-text index. The keys of the map are strings that represent the words in the index, and the values are slices of integers that represent the indices of the entries in the cache that contain the word.
-//   - indices (map[int]string): A map that stores the words in the full-text index. The keys of the map are integers that represent the indices of the words in the index, and the values are strings that represent the words.
-//   - index (int): An integer that represents the current index of the full-text index. This is used to assign unique indices to new words as they are added to the index.
-//   - maxSize (int): An integer that represents the maximum number of words that can be stored in the full-text index.
-//   - maxBytes (int): An integer that represents the maximum size of the text that can be stored in the full-text index, in bytes.
-//   - minWordLength (int): An integer that represents the minimum length of a word that can be stored in the full-text index.
+//   - words (*ftindex.Index): Maps each word to the ids of the records that contain it.
+//   - records (recordList): The cache entries that have full-text fields.
+//   - lastIndex (int): The last index that was assigned to a cache key.
+//   - limits (limits): The maximum size of the index.
 type FullText struct {
-	storage       map[string]any // either []int or int
-	indices       map[int]string
-	index         int
-	maxSize       int
-	maxBytes      int
-	minWordLength int
+	words     *ftindex.Index
+	records   recordList
+	lastIndex int
+	limits    limits
 }
 
-// FTIsInitialized is a method of the Cache struct that returns a boolean value indicating whether the full-text index is initialized.
-// If the full-text index is initialized, this method returns true. Otherwise, it returns false.
-// This method is thread-safe.
-//
+// newFullText is a function that creates an empty FullText object.
 // Parameters:
-//   - None
+//   - maxSize (int): The maximum number of words to store. There is no limit if this is less than one.
+//   - maxBytes (int): The maximum number of bytes to store. There is no limit if this is less than one.
+//   - minWordLength (int): The minimum length of the words to store, in bytes.
 //
 // Returns:
-//   - bool: A boolean value indicating whether the full-text index is initialized. If the full-text index is initialized, this method returns true. Otherwise, it returns false.
-func (c *Cache) FTIsInitialized() bool {
-	c.mutex.RLock()
-	defer c.mutex.RUnlock()
-	return c.ft != nil
+//   - (*FullText): A pointer to the newly created FullText object.
+func newFullText(maxSize int, maxBytes int, minWordLength int) *FullText {
+	return &FullText{
+		words:   ftindex.New(minWordLength),
+		records: newRecordList(0),
+		limits:  newLimits(maxSize, maxBytes),
+	}
 }
 
-// FTSetMaxBytes is a method of the Cache struct that sets the maximum size of the full-text index in bytes.
-// If the full-text index is not initialized, this method returns an error.
-// If the current size of the full-text index is greater than the new maximum size, this method returns an error.
-// Otherwise, the maximum size of the full-text index is set to the specified value, and this method returns nil.
-// This method is thread-safe.
-//
-// Parameters:
-//   - maxBytes (int): An integer that represents the new maximum size of the full-text index, in bytes.
-//
-// Returns:
-//   - error: An error object. If no error occurs, this will be nil.
-func (c *Cache) FTSetMaxBytes(maxBytes int) error {
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
-
-	// Check if the ft is initialized
-	if c.ft == nil {
-		return errors.New("full text not initialized")
-	}
-
-	// Check if the current size of the storage is the same as the new max size
-	if c.ft.maxBytes == maxBytes {
-		return nil
-	}
-
-	// Check if the current size of the storage is greater than the new max size
-	if i, err := utils.Size(c.ft.storage); err != nil {
-		return err
-	} else if i > maxBytes {
-		return errors.New("the current size of the full-text storage is greater than the new max size")
-	}
-
-	// Set the maxBytes field
-	c.ft.maxBytes = maxBytes
-
-	// Return no error
-	return nil
+// clean is a method of the FullText struct that removes everything from the index. The settings stay the same.
+func (ft *FullText) clean() {
+	*ft = *newFullText(ft.limits.maxSize, ft.limits.maxBytes, ft.words.MinWordLength())
 }
 
-// FTSetMaxSize is a method of the Cache struct that sets the maximum number of words in the full-text index.
-// If the full-text index is not initialized, this method returns an error.
-// If the current size of the full-text index is greater than the new maximum size, this method returns an error.
-// Otherwise, the maximum number of words in the full-text index is set to the specified value, and this method returns nil.
-// This method is thread-safe.
+// insertAll is a method of the FullText struct that indexes all of the provided entries.
 //
 // Parameters:
-//   - maxSize (int): An integer that represents the new maximum number of words in the full-text index.
+//   - data: The cache entries. The full-text fields are replaced by their plain string value.
 //
 // Returns:
-//   - error: An error object. If no error occurs, this will be nil.
-func (c *Cache) FTSetMaxSize(maxSize int) error {
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
-
-	// Check if the ft is initialized
-	if c.ft == nil {
-		return errors.New("full text not initialized")
-	}
-
-	// Check if the current size of the storage is the same as the new max size
-	if maxSize == c.ft.maxSize {
-		return nil
-	}
-
-	// Check if the current size of the storage is greater than the new max size
-	if len(c.ft.storage) > maxSize {
-		return errors.New("the current size of the full-text storage is greater than the new max size")
-	}
-
-	// Set the maxSize field
-	c.ft.maxSize = maxSize
-
-	// Return no error
-	return nil
-}
-
-// FTSetMinWordLength is a method of the Cache struct that sets the minimum word length for the full-text search.
-// Parameters:
-//   - minWordLength (int): An integer representing the minimum word length.
-//
-// Returns:
-//   - error: An error if the full-text search is not initialized or if the new minimum word length is greater than the maximum word length.
-func (c *Cache) FTSetMinWordLength(minWordLength int) error {
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
-
-	// Check if the ft is initialized
-	if c.ft == nil {
-		return errors.New("full text not initialized")
-	}
-
-	// If they're the same
-	if minWordLength == c.ft.minWordLength {
-		return nil
-	}
-
-	// If the new min word length is greater than the max
-	// word length, reset the ft
-	if minWordLength > c.ft.minWordLength {
-		return c.ftInit(c.ft.maxBytes, c.ft.maxSize, minWordLength)
-	}
-
-	// Set the minWordLength field
-	c.ft.minWordLength = minWordLength
-
-	// Iterate over the ft storage
-	for word := range c.ft.storage {
-		// Check if the word length is less than the min word length
-		if len(word) < minWordLength {
-			// Delete the word from the ft storage
-			delete(c.ft.storage, word)
+//   - An error if a storage limit is reached.
+func (ft *FullText) insertAll(data map[string]map[string]any) error {
+	// The keys are sorted so that searches return the results in the same order every time
+	for _, key := range slices.Sorted(maps.Keys(data)) {
+		if err := ft.insert(key, data[key]); err != nil {
+			return err
 		}
 	}
 
-	// Return no error
+	ft.compact()
+
 	return nil
 }
 
-// FTStorage is a method of the Cache struct that returns a copy of the full-text index storage map.
-// If the full-text index is not initialized, this method returns an error.
-// Otherwise, a copy of the full-text index storage map is returned, and this method returns nil.
-// This method is thread-safe.
+// insert is a method of the FullText struct that indexes the full-text fields of a cache entry.
+//
+// Parameters:
+//   - key: The key of the cache entry.
+//   - value: The cache entry. The full-text fields are replaced by their plain string value.
 //
 // Returns:
-//   - map[string][]int: A copy of the full-text index storage map.
-//   - error: An error object. If no error occurs, this will be nil.
-func (c *Cache) FTStorage() (map[string]any, error) {
-	c.mutex.RLock()
-	defer c.mutex.RUnlock()
-
-	// Check if the ft is initialized
-	if c.ft == nil {
-		return nil, errors.New("full text is not initialized")
+//   - An error if a storage limit is reached. Some of the words could have been inserted if that's the case.
+func (ft *FullText) insert(key string, value map[string]any) error {
+	var fields []string = ftindex.TakeFields(value, wftGetValue)
+	if len(fields) == 0 {
+		return nil
 	}
 
-	// Copy the storage map
-	var copy map[string]any = c.ft.storage
-
-	// Return the copy
-	return copy, nil
+	return ft.insertRecord(record{
+		key:    key,
+		value:  value,
+		fields: ft.records.shareFields(fields),
+	})
 }
 
-// FTStorageSize is a method of the Cache struct that returns the size of the full-text index storage in bytes.
-// If the full-text index is not initialized, this method returns an error.
-// Otherwise, the size of the full-text index storage is returned as an integer, and this method returns nil.
-// This method is thread-safe.
-//
-// Returns:
-//   - int: An integer that represents the size of the full-text index storage in bytes.
-//   - error: An error object. If no error occurs, this will be nil.
-func (c *Cache) FTStorageSize() (int, error) {
-	c.mutex.RLock()
-	defer c.mutex.RUnlock()
+// insertRecord is a method of the FullText struct that assigns the next index to a record, and inserts its words.
+func (ft *FullText) insertRecord(item record) error {
+	ft.lastIndex++
+	item.index = ft.lastIndex
 
-	// Check if the ft is initialized
-	if c.ft == nil {
-		return -1, errors.New("full text not initialized")
+	var id uint32 = ft.records.add(item)
+
+	for _, field := range item.fields {
+		// This is always a string, unless someone modified the entry
+		text, _ := item.value[field].(string)
+
+		for _, word := range utils.Words(text, ft.words.MinWordLength()) {
+			if err := ft.insertWord(id, word); err != nil {
+				return err
+			}
+		}
 	}
 
-	// Return the size of the storage map
-	return utils.Size(c.ft.storage)
+	return nil
 }
 
-// FTStorageLength is a method of the Cache struct that returns the number of words in the full-text index storage.
-// If the full-text index is not initialized, this method returns an error.
-// Otherwise, the number of words in the full-text index storage is returned as an integer, and this method returns nil.
-// This method is thread-safe.
-//
-// Returns:
-//   - int: An integer that represents the number of words in the full-text index storage.
-//   - error: An error object. If no error occurs, this will be nil.
-func (c *Cache) FTStorageLength() (int, error) {
-	c.mutex.RLock()
-	defer c.mutex.RUnlock()
-
-	// Check if the ft is initialized
-	if c.ft == nil {
-		return -1, errors.New("full text not initialized")
+// insertWord is a method of the FullText struct that adds the id of a record to a word.
+func (ft *FullText) insertWord(id uint32, word string) error {
+	if err := ft.checkMaxSize(word); err != nil {
+		return err
 	}
 
-	// Return the size of the storage map
-	return len(c.ft.storage), nil
+	if err := ft.words.Add(id, word); err != nil {
+		return err
+	}
+
+	return ft.checkMaxBytes(word)
+}
+
+// delete is a method of the FullText struct that removes a cache key from the index.
+func (ft *FullText) delete(key string) {
+	id, ok := ft.records.find(key)
+	if !ok {
+		return
+	}
+
+	ft.words.Remove(id)
+	ft.records.delete(id)
+
+	if ft.records.hasTooManyDeleted() {
+		ft.compact()
+	}
+}
+
+// compact is a method of the FullText struct that moves the index to slices that are exactly as big as they
+// need to be, without the deleted records. The indices that are assigned to the cache keys don't change.
+func (ft *FullText) compact() {
+	var newIDs []uint32 = ft.records.compact()
+	ft.words.Compact(newIDs)
+}
+
+// rebuild is a method of the FullText struct that indexes all of the records again with another minimum word length.
+//
+// Parameters:
+//   - minWordLength (int): The minimum length of the words to store, in bytes.
+//
+// Returns:
+//   - *FullText: The new full-text index. This one doesn't change.
+//   - error: An error if a storage limit is reached.
+func (ft *FullText) rebuild(minWordLength int) (*FullText, error) {
+	var rebuilt *FullText = newFullText(ft.limits.maxSize, ft.limits.maxBytes, minWordLength)
+
+	for _, item := range ft.records.items {
+		if item.isDeleted() {
+			continue
+		}
+
+		if err := rebuilt.insertRecord(item); err != nil {
+			return nil, err
+		}
+	}
+
+	rebuilt.compact()
+
+	return rebuilt, nil
+}
+
+// sequenceIndices is a method of the FullText struct that assigns new indices to all of the cache keys, starting from 0.
+func (ft *FullText) sequenceIndices() {
+	ft.compact()
+
+	for i := range ft.records.items {
+		ft.records.items[i].index = i
+	}
+
+	ft.lastIndex = ft.records.length
+}
+
+// copyStorage is a method of the FullText struct that returns a map with all of the words.
+//
+// Returns:
+//   - map[string]any: Each word, and the indices of the cache keys that contain it. The value is an int if there is only one, and a []int otherwise.
+func (ft *FullText) copyStorage() map[string]any {
+	var storage map[string]any = make(map[string]any, ft.words.Len())
+
+	for word, ids := range ft.words.All() {
+		if len(ids) == 1 {
+			storage[string(word)] = ft.indexOf(ids[0])
+		} else {
+			storage[string(word)] = ft.indicesOf(ids)
+		}
+	}
+
+	return storage
+}
+
+// copyIndices is a method of the FullText struct that returns a map with the index of each cache key.
+func (ft *FullText) copyIndices() map[int]string {
+	var indices map[int]string = make(map[int]string, ft.records.length)
+
+	for _, item := range ft.records.items {
+		if !item.isDeleted() {
+			indices[item.index] = item.key
+		}
+	}
+
+	return indices
+}
+
+// indexOf is a method of the FullText struct that returns the index that was assigned to a record.
+func (ft *FullText) indexOf(id uint32) int {
+	return ft.records.items[id].index
+}
+
+// indicesOf is a method of the FullText struct that returns the indices that were assigned to multiple records.
+func (ft *FullText) indicesOf(ids []uint32) []int {
+	var indices []int = make([]int, len(ids))
+
+	for i, id := range ids {
+		indices[i] = ft.indexOf(id)
+	}
+
+	return indices
 }

@@ -8,7 +8,7 @@ describe('NavbarButtonComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      declarations: [NavbarButtonComponent]
+      declarations: [NavbarButtonComponent],
     });
     fixture = TestBed.createComponent(NavbarButtonComponent);
     component = fixture.componentInstance;

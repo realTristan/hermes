@@ -1,11 +1,8 @@
 package utils
 
 import (
-	"errors"
-	"fmt"
-	"strconv"
-
 	"github.com/gofiber/fiber/v2"
+	"github.com/realTristan/hermes/cloud/internal/operations"
 )
 
 // GetValueParam is a function that retrieves a value from a query parameter in a Fiber context and decodes it into a value of type T.
@@ -15,13 +12,10 @@ import (
 //
 // Returns:
 //   - error: An error message if the decoding fails or the query parameter is invalid, or nil if the decoding is successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the String method of the Query struct, and Decode the result.
 func GetValueParam[T any](ctx *fiber.Ctx, value *T) error {
-	if v := ctx.Query("value"); len(v) == 0 {
-		return errors.New("invalid value")
-	} else if err := Decode(v, &value); err != nil {
-		return err
-	}
-	return nil
+	return operations.Encoded(NewQuery(ctx), operations.ValueParam, &value)
 }
 
 // GetMaxSizeParam is a function that retrieves the "maxsize" query parameter from a Fiber context and stores it in an integer pointer.
@@ -31,16 +25,12 @@ func GetValueParam[T any](ctx *fiber.Ctx, value *T) error {
 //
 // Returns:
 //   - error: An error message if the "maxsize" query parameter is invalid or cannot be converted to an integer, or nil if the retrieval is successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the Int method of the Query struct.
 func GetMaxSizeParam(ctx *fiber.Ctx, maxSize *int) error {
-	if s := ctx.Query("maxsize"); len(s) == 0 {
-		fmt.Println(s)
-		return errors.New("invalid maxsize")
-	} else if i, err := strconv.Atoi(s); err != nil {
-		return err
-	} else {
-		*maxSize = i
-	}
-	return nil
+	value, err := NewQuery(ctx).Int(operations.MaxSizeParam)
+
+	return operations.Store(maxSize, value, err)
 }
 
 // GetMaxBytesParam is a function that retrieves the "maxbytes" query parameter from a Fiber context and stores it in an integer pointer.
@@ -50,27 +40,27 @@ func GetMaxSizeParam(ctx *fiber.Ctx, maxSize *int) error {
 //
 // Returns:
 //   - error: An error message if the "maxbytes" query parameter is invalid or cannot be converted to an integer, or nil if the retrieval is successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the Int method of the Query struct.
 func GetMaxBytesParam(ctx *fiber.Ctx, maxBytes *int) error {
-	if s := ctx.Query("maxbytes"); len(s) == 0 {
-		return errors.New("invalid maxbytes")
-	} else if i, err := strconv.Atoi(s); err != nil {
-		return err
-	} else {
-		*maxBytes = i
-	}
-	return nil
+	value, err := NewQuery(ctx).Int(operations.MaxBytesParam)
+
+	return operations.Store(maxBytes, value, err)
 }
 
-// Get the min word length url parameter
+// GetMinWordLengthParam is a function that retrieves the "minwordlength" query parameter from a Fiber context and stores it in an integer pointer.
+// Parameters:
+//   - ctx (*fiber.Ctx): A pointer to a Fiber context.
+//   - minWordLength (*int): A pointer to an integer to store the "minwordlength" query parameter.
+//
+// Returns:
+//   - error: An error message if the "minwordlength" query parameter is invalid or cannot be converted to an integer, or nil if the retrieval is successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the Int method of the Query struct.
 func GetMinWordLengthParam(ctx *fiber.Ctx, minWordLength *int) error {
-	if s := ctx.Query("minwordlength"); len(s) == 0 {
-		return errors.New("invalid minwordlength")
-	} else if i, err := strconv.Atoi(s); err != nil {
-		return err
-	} else {
-		*minWordLength = i
-	}
-	return nil
+	value, err := NewQuery(ctx).Int(operations.MinWordLengthParam)
+
+	return operations.Store(minWordLength, value, err)
 }
 
 // GetJSONParam is a function that retrieves a JSON-encoded value from a query parameter in a Fiber context and decodes it into a value of type T.
@@ -80,13 +70,10 @@ func GetMinWordLengthParam(ctx *fiber.Ctx, minWordLength *int) error {
 //
 // Returns:
 //   - error: An error message if the decoding fails or the query parameter is invalid, or nil if the decoding is successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the String method of the Query struct, and Decode the result.
 func GetJSONParam[T any](ctx *fiber.Ctx, json *T) error {
-	if s := ctx.Query("json"); len(s) == 0 {
-		return errors.New("invalid json")
-	} else if err := Decode(s, &json); err != nil {
-		return err
-	}
-	return nil
+	return operations.Encoded(NewQuery(ctx), operations.JSONParam, &json)
 }
 
 // GetSchemaParam is a function that retrieves a schema from a query parameter in a Fiber context and decodes it into a map of string keys and boolean values.
@@ -96,14 +83,10 @@ func GetJSONParam[T any](ctx *fiber.Ctx, json *T) error {
 //
 // Returns:
 //   - error: An error message if the decoding fails or the query parameter is invalid, or nil if the decoding is successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the String method of the Query struct, and Decode the result.
 func GetSchemaParam(ctx *fiber.Ctx, schema *map[string]bool) error {
-	// Get the schema from the url params
-	if s := ctx.Query("schema"); len(s) == 0 {
-		return errors.New("invalid schema")
-	} else if err := Decode(s, schema); err != nil {
-		return err
-	}
-	return nil
+	return operations.Encoded(NewQuery(ctx), operations.SchemaParam, schema)
 }
 
 // GetLimitParam is a function that retrieves the "limit" query parameter from a Fiber context and stores it in an integer pointer.
@@ -113,33 +96,25 @@ func GetSchemaParam(ctx *fiber.Ctx, schema *map[string]bool) error {
 //
 // Returns:
 //   - error: An error message if the "limit" query parameter is invalid or cannot be converted to an integer, or nil if the retrieval is successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the Int method of the Query struct.
 func GetLimitParam(ctx *fiber.Ctx, limit *int) error {
-	// Get the limit from the url params
-	if s := ctx.Query("limit"); len(s) == 0 {
-		return errors.New("invalid limit")
-	} else if i, err := strconv.Atoi(s); err != nil {
-		return err
-	} else {
-		*limit = i
-	}
-	return nil
+	value, err := NewQuery(ctx).Int(operations.LimitParam)
+
+	return operations.Store(limit, value, err)
 }
 
-// GetLimitParam is a function that retrieves the "limit" query parameter from a Fiber context and stores it in an integer pointer.
+// GetStrictParam is a function that retrieves the "strict" query parameter from a Fiber context and stores it in a boolean pointer.
 // Parameters:
 //   - ctx (*fiber.Ctx): A pointer to a Fiber context.
-//   - limit (*int): A pointer to an integer to store the "limit" query parameter.
+//   - strict (*bool): A pointer to a boolean to store the "strict" query parameter.
 //
 // Returns:
-//   - error: An error message if the "limit" query parameter is invalid or cannot be converted to an integer, or nil if the retrieval is successful.
+//   - error: An error message if the "strict" query parameter is invalid or cannot be converted to a boolean, or nil if the retrieval is successful.
+//
+// Deprecated: Hermes doesn't use this anymore. Use the Bool method of the Query struct.
 func GetStrictParam(ctx *fiber.Ctx, strict *bool) error {
-	// Get whether strict mode is enabled/disabled
-	if s := ctx.Query("strict"); len(s) == 0 {
-		return errors.New("invalid strict")
-	} else if b, err := strconv.ParseBool(s); err != nil {
-		return err
-	} else {
-		*strict = b
-	}
-	return nil
+	value, err := NewQuery(ctx).Bool(operations.StrictParam)
+
+	return operations.Store(strict, value, err)
 }

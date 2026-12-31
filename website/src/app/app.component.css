@@ -1,10 +1,12 @@
 :host {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
-    font-size: 14px;
-    color: #333;
-    box-sizing: border-box;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji',
+    'Segoe UI Emoji', 'Segoe UI Symbol';
+  font-size: 14px;
+  color: #333;
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 h1,
@@ -13,9 +15,33 @@ h3,
 h4,
 h5,
 h6 {
-    margin: 8px 0;
+  margin: 8px 0;
 }
 
 p {
-    margin: 0;
+  margin: 0;
+}
+
+/* A line of centered content */
+.row {
+  @apply flex justify-center items-center;
+}
+
+/* The title of a section */
+.heading {
+  @apply text-4xl md:text-5xl font-black text-slate-800 px-6 md:px-40 tracking-wide leading-tight md:leading-normal text-center text-balance;
+}
+
+/* The text under the title of a section */
+.description {
+  @apply font-normal text-lg md:text-xl px-6 max-w-4xl text-center;
+}
+
+/* A code example or terminal */
+.example {
+  @apply mx-auto my-10 w-fit max-w-full px-4;
+}
+
+.button {
+  @apply bg-slate-900 text-white px-7 py-4 rounded-lg text-center hover:bg-slate-200 hover:shadow-sm hover:text-slate-900;
 }

@@ -1,0 +1,32 @@
+mark {
+  @apply bg-transparent;
+}
+
+/* The colours of the code */
+.keyword {
+  @apply text-pink-400;
+}
+
+.declaration {
+  @apply text-blue-400;
+}
+
+.comment {
+  @apply text-gray-400;
+}
+
+.operator {
+  @apply text-blue-200;
+}
+
+.function {
+  @apply text-indigo-400;
+}
+
+.value {
+  @apply text-blue-300;
+}
+
+.punctuation {
+  @apply text-cyan-50;
+}

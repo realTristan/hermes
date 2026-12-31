@@ -8,6 +8,7 @@ import { NavbarComponent } from './navbar/navbar.component';
 import { NavbarButtonComponent } from './navbar-button/navbar-button.component';
 import { CodeExampleComponent } from './code-example/code-example.component';
 import { LaptopComponent } from './laptop/laptop.component';
+import { WindowComponent } from './window/window.component';
 
 @NgModule({
   declarations: [
@@ -17,12 +18,10 @@ import { LaptopComponent } from './laptop/laptop.component';
     NavbarButtonComponent,
     CodeExampleComponent,
     LaptopComponent,
+    WindowComponent,
   ],
-  imports: [
-    BrowserModule,
-    AppRoutingModule
-  ],
+  imports: [BrowserModule, AppRoutingModule],
   providers: [],
-  bootstrap: [AppComponent]
+  bootstrap: [AppComponent],
 })
-export class AppModule { }
+export class AppModule {}

@@ -1,398 +1,262 @@
-import json, typing, threading
-from .utils import Utils
+import json
+import threading
+import typing
+
 from websocket import create_connection
+
+from .utils import Utils
+
+# The path of the websocket on the server
+SOCKET_PATH: str = "/ws/hermes"
+
+# The minimum word length if none is provided
+DEFAULT_MIN_WORD_LENGTH: int = 3
+
 
 # Wrapper for the Hermes cache
 class Cache:
     def __init__(self, addr: str):
-        # socket
-        self.ws = create_connection(f"ws://{addr}/ws/hermes")
-        # threading lock
+        # Socket
+        self.ws = create_connection(f"ws://{addr}{SOCKET_PATH}")
+
+        # Threading lock
         self.lock = threading.Lock()
+
+    # Close the connection. The server only accepts one connection at a time, so
+    # another client can't connect until this is called or the program ends
+    def close(self) -> None:
+        self.ws.close()
+
+    # Close the connection at the end of a with statement
+    def __enter__(self) -> "Cache":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    # Send a request and get the response as a string
+    def _request_raw(self, request: dict[str, typing.Any]) -> str:
+        message: str = json.dumps(request)
+
+        with self.lock:
+            response: str = self._exchange(message)
+
+        # The server never sends an empty response, so this means that it closed the connection
+        if not response:
+            raise ConnectionError("the server closed the connection")
+
+        return response
+
+    # Send a message and wait for the response. The connection is closed if that's interrupted,
+    # because the next request would otherwise get this response instead of its own
+    def _exchange(self, message: str) -> str:
+        try:
+            self.ws.send(message)
+
+            return self.ws.recv()
+        except BaseException:
+            self.ws.close()
+            raise
+    # Send a request and get the decoded response
+    def _request(self, request: dict[str, typing.Any]) -> typing.Any:
+        return json.loads(self._request_raw(request))
+
+    # Encode a value the way that the server expects it, which is as base64 encoded json
+    def _encode(self, value: typing.Any) -> str:
+        return Utils.tob64(json.dumps(value))
 
     # With full text
     def with_ft(self, value: str) -> dict[str, typing.Any]:
         return {
-            "$hermes.value": value, 
-            "$hermes.full_text": True
+            "$hermes.value": value,
+            "$hermes.full_text": True,
         }
 
     # Set a value in the cache
     def set(self, key: str, value: dict[str, typing.Any]) -> dict:
-        # lock
-        self.lock.acquire()
-        # convert the value to a json string
-        json_value: str = json.dumps(value)
-        # base64 encode the value
-        b64_value: str = Utils.tob64(json_value)
-        # send the request
-        self.ws.send(json.dumps({
+        return self._request({
             "function": "cache.set",
-            "key": key, 
-            "value": b64_value,
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+            "key": key,
+            "value": self._encode(value),
+        })
+
     # Get a value from the cache
     def get(self, key: str) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
+        return self._request({
             "function": "cache.get",
-            "key": key
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+            "key": key,
+        })
+
     # Delete a value from the cache
     def delete(self, key: str) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
+        return self._request({
             "function": "cache.delete",
-            "key": key
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+            "key": key,
+        })
+
     # Get all keys in the cache
     def keys(self) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
-            "function": "cache.keys"
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+        return self._request({
+            "function": "cache.keys",
+        })
+
     # Get all values in the cache
     def values(self) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
-            "function": "cache.values"
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+        return self._request({
+            "function": "cache.values",
+        })
+
     # Get the cache length
     def length(self) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
-            "function": "cache.length"
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+        return self._request({
+            "function": "cache.length",
+        })
+
     # Clear the cache
     def clean(self) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
-            "function": "cache.clean"
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+        return self._request({
+            "function": "cache.clean",
+        })
+
     # Get the cache info
     def info(self) -> str:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
-            "function": "cache.info"
-        }))
-        # get the response
-        response: str = self.ws.recv()
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+        return self._request_raw({
+            "function": "cache.info",
+        })
+
     # Get cache info for testing
     def info_testing(self) -> str:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
-            "function": "cache.info.testing"
-        }))
-        # get the response
-        response: str = self.ws.recv()
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+        return self._request_raw({
+            "function": "cache.info.testing",
+        })
+
     # Check if value exists in the cache
     def exists(self, key: str) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
+        return self._request({
             "function": "cache.exists",
-            "key": key
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
-    # Intialize the full text cache
-    def ft_init(self, maxbytes: int, maxlength: int) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
+            "key": key,
+        })
+
+    # Initialize the full text cache
+    def ft_init(
+        self,
+        maxbytes: int,
+        maxlength: int,
+        minwordlength: int = DEFAULT_MIN_WORD_LENGTH,
+    ) -> dict:
+        return self._request({
             "function": "ft.init",
             "maxbytes": maxbytes,
-            "maxlength": maxlength
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+            "maxsize": maxlength,
+            "minwordlength": minwordlength,
+        })
+
     # Clean the full text cache
     def ft_clean(self) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
-            "function": "ft.clean"
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+        return self._request({
+            "function": "ft.clean",
+        })
+
     # Search the full text cache
-    def ft_search(self, query: str, strict: bool, limit: int, schema: dict[str, bool]) -> dict:
-        # lock
-        self.lock.acquire()
-        # convert the schema to a json string
-        json_schema: str = json.dumps(schema)
-        # base64 encode the schema
-        b64_schema: str = Utils.tob64(json_schema)
-        # send the request
-        self.ws.send(json.dumps({
+    def ft_search(
+        self,
+        query: str,
+        strict: bool,
+        limit: int,
+        schema: dict[str, bool],
+    ) -> dict:
+        return self._request({
             "function": "ft.search",
             "query": query,
             "strict": strict,
             "limit": limit,
-            "schema": b64_schema
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+            "schema": self._encode(schema),
+        })
+
     # Search one word in the full text cache
-    def ft_search_one(self, query: str, strict: bool, limit: int) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
-            "function": "ft.search.one",
+    def ft_search_one(
+        self,
+        query: str,
+        strict: bool,
+        limit: int,
+    ) -> dict:
+        return self._request({
+            "function": "ft.search.oneword",
             "query": query,
             "strict": strict,
-            "limit": limit
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+            "limit": limit,
+        })
+
     # Search value in the full text cache
-    def ft_search_values(self, query: str, limit: int, schema: dict[str, bool]) -> dict:
-        # lock
-        self.lock.acquire()
-        # convert the schema to a json string
-        json_schema: str = json.dumps(schema)
-        # base64 encode the schema
-        b64_schema: str = Utils.tob64(json_schema)
-        # send the request
-        self.ws.send(json.dumps({
+    def ft_search_values(
+        self,
+        query: str,
+        limit: int,
+        schema: dict[str, bool],
+    ) -> dict:
+        return self._request({
             "function": "ft.search.values",
             "query": query,
             "limit": limit,
-            "schema": b64_schema
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+            "schema": self._encode(schema),
+        })
+
     # Search values with a key in the full text cache
     def ft_search_with_key(self, query: str, key: str, limit: int) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
+        return self._request({
             "function": "ft.search.withkey",
             "query": query,
             "key": key,
-            "limit": limit
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+            "limit": limit,
+        })
+
     # Set the max bytes of the full text cache
     def ft_set_max_bytes(self, max_bytes: int) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
+        return self._request({
             "function": "ft.maxbytes.set",
-            "maxbytes": max_bytes
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+            "maxbytes": max_bytes,
+        })
+
     # Set the max length of the full text storage
     def ft_set_max_length(self, max_length: int) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
-            "function": "ft.maxlength.set",
-            "maxlength": max_length
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+        return self._request({
+            "function": "ft.maxsize.set",
+            "maxsize": max_length,
+        })
+
+    # Set the minimum length of the words in the full text storage
+    def ft_set_min_word_length(self, min_word_length: int) -> dict:
+        return self._request({
+            "function": "ft.minwordlength.set",
+            "minwordlength": min_word_length,
+        })
+
     # Get the full text storage
     def ft_storage(self) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
-            "function": "ft.storage"
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+        return self._request({
+            "function": "ft.storage",
+        })
+
     # Get the full text storage size
     def ft_size(self) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
-            "function": "ft.storage.size"
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+        return self._request({
+            "function": "ft.storage.size",
+        })
+
     # Get the full text storage length
     def ft_length(self) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
-            "function": "ft.storage.length"
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+        return self._request({
+            "function": "ft.storage.length",
+        })
+
     # Get whether the full text cache is initialized
     def ft_initialized(self) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
-            "function": "ft.initialized"
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
+        return self._request({
+            "function": "ft.isinitialized",
+        })
 
     # Sequence the ft indices
     def ft_sequence(self) -> dict:
-        # lock
-        self.lock.acquire()
-        # send the request
-        self.ws.send(json.dumps({
-            "function": "ft.indices.sequence"
-        }))
-        # get the response
-        response: dict = json.loads(self.ws.recv())
-        # unlock
-        self.lock.release()
-        # return the response
-        return response
-    
+        return self._request({
+            "function": "ft.indices.sequence",
+        })

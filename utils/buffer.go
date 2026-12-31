@@ -17,5 +17,6 @@ func Size(v any) (int, error) {
 	if err := gob.NewEncoder(b).Encode(v); err != nil {
 		return 0, err
 	}
+
 	return b.Len(), nil
 }

@@ -1,0 +1,16 @@
+# Go
+*.test
+*.prof
+/server
+
+# Python
+__pycache__/
+*.egg-info/
+cloud/wrappers/python/build/
+cloud/wrappers/python/dist/
+.venv/
+
+# Rust
+cloud/wrappers/rust/target/
+
+.DS_Store

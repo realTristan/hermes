@@ -1,14 +1,52 @@
+version: "2"
 linters:
   enable:
+    - bodyclose
+    - errorlint
     - gosec
-    - govet
-  presets:
-    - bugs
-    - performance
-run:
-  go: '1.20'
-issues:
-  exclude-rules:
-    - path: testing
-      linters:
-        - errcheck
+
+    # code style
+    - funlen
+    - gocognit
+    - mnd
+    - nlreturn
+    - revive
+    - whitespace
+    - wsl_v5
+  settings:
+    funlen:
+      lines: 60
+      statements: 35
+    gocognit:
+      min-complexity: 15
+    gosec:
+      excludes:
+        - G602 # reports slice indices that are already checked
+    nlreturn:
+      block-size: 1
+    revive:
+      rules:
+        - name: early-return
+        - name: indent-error-flow
+        - name: superfluous-else
+    staticcheck:
+      checks:
+        - all
+        - -ST1000 # package comments
+        - -ST1003 # renaming would break the public API
+        - -ST1005 # error string formatting
+        - -ST1020 # comment format
+        - -ST1021
+        - -ST1022
+        - -ST1023 # this repository declares variables with their types
+        - -QF* # suggestions
+  exclusions:
+    rules:
+      - path: (^(testing|examples|nocache/examples|internal/bench)/|_test\.go$)
+        linters:
+          - bodyclose
+          - errcheck
+          - gosec
+formatters:
+  enable:
+    - gofmt

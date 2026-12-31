@@ -1,3 +1,4 @@
+// Package gzip compresses and decompresses values.
 package gzip
 
 import (
@@ -6,10 +7,10 @@ import (
 	"io"
 )
 
-// Compress is a function that compresses a string using gzip compression.
+// Compress is a function that compresses a value using gzip compression.
 //
 // Parameters:
-//   - v: A string representing the value to compress.
+//   - v: A byte slice representing the value to compress.
 //
 // Returns:
 //   - A byte slice representing the compressed value.
@@ -17,18 +18,21 @@ import (
 //
 // Example usage:
 //
-//	compressed, err := Compress("value") // compressed == []byte{...}, err == nil
+//	compressed, err := Compress([]byte("value")) // compressed == []byte{...}, err == nil
 func Compress(v []byte) ([]byte, error) {
 	var (
-		b  *bytes.Buffer = new(bytes.Buffer)
-		gz *gzip.Writer  = gzip.NewWriter(b)
+		b      *bytes.Buffer = new(bytes.Buffer)
+		writer *gzip.Writer  = gzip.NewWriter(b)
 	)
-	if _, err := gz.Write(v); err != nil {
+
+	if _, err := writer.Write(v); err != nil {
 		return nil, err
 	}
-	if err := gz.Close(); err != nil {
+
+	if err := writer.Close(); err != nil {
 		return nil, err
 	}
+
 	return b.Bytes(), nil
 }
 
@@ -46,11 +50,16 @@ func Compress(v []byte) ([]byte, error) {
 //	decompressed, err := Decompress([]byte{...}) // decompressed == "value", err == nil
 func Decompress(v []byte) (string, error) {
 	var b *bytes.Buffer = bytes.NewBuffer(v)
-	if gz, err := gzip.NewReader(b); err != nil {
+
+	reader, err := gzip.NewReader(b)
+	if err != nil {
 		return "", err
-	} else if s, err := io.ReadAll(gz); err != nil {
-		return "", err
-	} else {
-		return string(s), nil
 	}
+
+	data, err := io.ReadAll(reader)
+	if err != nil {
+		return "", err
+	}
+
+	return string(data), nil
 }

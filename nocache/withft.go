@@ -1,26 +1,17 @@
 package nocache
 
-// Get the full-text value from a map
+import "github.com/realTristan/hermes/internal/ftindex"
+
+// WFTGetValueFromMap gets the full-text value from a map. It returns an empty
+// string if the value is not a map, or doesn't contain the correct keys.
 func WFTGetValueFromMap(value any) string {
-	if _, ok := value.(map[string]any); !ok {
-		return ""
-	}
+	text, _ := ftindex.Value(value)
 
-	// Verify that the map has the correct length
-	var v map[string]any = value.(map[string]any)
-	if len(v) != 2 {
-		return ""
-	}
+	return text
+}
 
-	// Verify that the map has the correct keys
-	if ft, ok := v["$hermes.full_text"]; ok {
-		if ft, ok := ft.(bool); ok && ft {
-			if v, ok := v["$hermes.value"]; ok {
-				if v, ok := v.(string); ok {
-					return v
-				}
-			}
-		}
-	}
-	return ""
+// WithFT creates a full-text value, which is a map that can be used in the data for InitWithMapSlice.
+// Values that aren't created with this are stored without being added to the index.
+func WithFT(value string) map[string]any {
+	return ftindex.NewValue(value)
 }

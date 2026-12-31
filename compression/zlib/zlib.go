@@ -1,3 +1,4 @@
+// Package zlib compresses and decompresses values.
 package zlib
 
 import (
@@ -6,10 +7,10 @@ import (
 	"io"
 )
 
-// Compress is a function that compresses a string using gzip compression.
+// Compress is a function that compresses a value using zlib compression.
 //
 // Parameters:
-//   - v: A string representing the value to compress.
+//   - v: A byte slice representing the value to compress.
 //
 // Returns:
 //   - A byte slice representing the compressed value.
@@ -17,22 +18,25 @@ import (
 //
 // Example usage:
 //
-//	compressed, err := Compress("value") // compressed == []byte{...}, err == nil
+//	compressed, err := Compress([]byte("value")) // compressed == []byte{...}, err == nil
 func Compress(v []byte) ([]byte, error) {
 	var (
-		b  *bytes.Buffer = new(bytes.Buffer)
-		gz *zlib.Writer  = zlib.NewWriter(b)
+		b      *bytes.Buffer = new(bytes.Buffer)
+		writer *zlib.Writer  = zlib.NewWriter(b)
 	)
-	if _, err := gz.Write(v); err != nil {
+
+	if _, err := writer.Write(v); err != nil {
 		return nil, err
 	}
-	if err := gz.Close(); err != nil {
+
+	if err := writer.Close(); err != nil {
 		return nil, err
 	}
+
 	return b.Bytes(), nil
 }
 
-// Decompress is a function that decompresses a byte slice using gzip decompression.
+// Decompress is a function that decompresses a byte slice using zlib decompression.
 //
 // Parameters:
 //   - v: A byte slice representing the compressed value to decompress.
@@ -46,11 +50,16 @@ func Compress(v []byte) ([]byte, error) {
 //	decompressed, err := Decompress([]byte{...}) // decompressed == "value", err == nil
 func Decompress(v []byte) (string, error) {
 	var b *bytes.Buffer = bytes.NewBuffer(v)
-	if gz, err := zlib.NewReader(b); err != nil {
+
+	reader, err := zlib.NewReader(b)
+	if err != nil {
 		return "", err
-	} else if s, err := io.ReadAll(gz); err != nil {
-		return "", err
-	} else {
-		return string(s), nil
 	}
+
+	data, err := io.ReadAll(reader)
+	if err != nil {
+		return "", err
+	}
+
+	return string(data), nil
 }
