@@ -33,7 +33,7 @@ func main() {
 
 	// Listen and serve on port 8000
 	http.HandleFunc("/courses", Handler)
-	log.Fatal(http.ListenAndServe(":8000", nil))
+	log.Fatal(http.ListenAndServe("localhost:8000", nil))
 }
 
 // Handle the incoming http request

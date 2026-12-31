@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,14 +17,18 @@ import (
 )
 
 // serve starts a server on a random port and returns its address.
-func serve(t *testing.T) string {
+func serve(t *testing.T, config ...ws.Config) string {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	app := fiber.New(fiber.Config{DisableStartupMessage: true})
-	ws.SetRouter(app, hermes.InitCache())
+	if len(config) > 0 {
+		ws.SetRouterWithConfig(app, hermes.InitCache(), config[0])
+	} else {
+		ws.SetRouter(app, hermes.InitCache())
+	}
 	go func() { _ = app.Listener(listener) }()
 	t.Cleanup(func() { _ = app.ShutdownWithTimeout(time.Second) })
 	return "ws://" + listener.Addr().String()
@@ -171,5 +176,57 @@ func TestReconnect(t *testing.T) {
 	if _, _, err := websocket.DefaultDialer.Dial(addr+"/ws/unknown", nil); err == nil {
 		t.Error("connected to an unknown path")
 	}
+	send(t, connect(t, addr), `{"function":"cache.length"}`)
+}
+
+func TestAllowedOrigins(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		allowed []string
+		origin  string // HOST is replaced by the address of the server
+		ok      bool
+	}{
+		{"no origin", nil, "", true},
+		{"same host", nil, "http://HOST", true},
+		{"other website", nil, "https://example.com", false},
+		{"other port", nil, "http://127.0.0.1:1", false},
+		{"null", nil, "null", false},
+		{"allowed website", []string{"https://example.com"}, "https://example.com", true},
+		{"website that isn't allowed", []string{"https://example.com"}, "https://example.com.evil.com", false},
+		{"allow everything", []string{"*"}, "https://example.com", true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			addr := serve(t, ws.Config{AllowedOrigins: test.allowed})
+			header := http.Header{}
+			if test.origin != "" {
+				header.Set("Origin", strings.Replace(test.origin, "HOST", strings.TrimPrefix(addr, "ws://"), 1))
+			}
+			conn, res, err := websocket.DefaultDialer.Dial(addr+"/ws/hermes", header)
+			if err == nil {
+				defer conn.Close()
+			}
+			if (err == nil) != test.ok {
+				t.Fatalf("got error %v", err)
+			}
+			if !test.ok && (res == nil || res.StatusCode != http.StatusForbidden) {
+				t.Errorf("got response %v", res)
+			}
+		})
+	}
+}
+
+func TestMaxMessageSize(t *testing.T) {
+	addr := serve(t, ws.Config{MaxMessageSize: 100})
+	conn := connect(t, addr)
+	send(t, conn, `{"function":"cache.length"}`)
+
+	// Too big, so the connection is closed
+	if err := conn.WriteMessage(websocket.TextMessage, make([]byte, 101)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := conn.ReadMessage(); !websocket.IsCloseError(err, websocket.CloseMessageTooBig) {
+		t.Errorf("got error %v", err)
+	}
+	conn.Close()
 	send(t, connect(t, addr), `{"function":"cache.length"}`)
 }

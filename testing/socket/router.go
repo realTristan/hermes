@@ -15,5 +15,5 @@ func main() {
 	Socket.SetRouter(app, cache)
 
 	// Listen on port 3000
-	app.Listen(":3000")
+	app.Listen("localhost:3000")
 }

@@ -10,5 +10,5 @@ func main() {
 	app := fiber.New()
 	cache := hermes.InitCache()
 	api.SetRoutes(app, cache)
-	app.Listen(":3000")
+	app.Listen("localhost:3000")
 }

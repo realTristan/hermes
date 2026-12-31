@@ -3,6 +3,7 @@ package ws
 import (
 	"log"
 	"sync"
+	"time"
 
 	"github.com/gofiber/contrib/websocket"
 	"github.com/gofiber/fiber/v2"
@@ -10,8 +11,30 @@ import (
 	utils "github.com/realTristan/hermes/cloud/socket/utils"
 )
 
-// Set the router for the socket
+// SetRouter is a function that sets the websocket router using the default settings.
+// Parameters:
+//   - app (*fiber.App): A pointer to a fiber.App struct.
+//   - cache (*hermes.Cache): A pointer to a hermes.Cache struct.
+//
+// Returns:
+//   - None
 func SetRouter(app *fiber.App, cache *hermes.Cache) {
+	SetRouterWithConfig(app, cache, Config{})
+}
+
+// SetRouterWithConfig is a function that sets the websocket router.
+// Parameters:
+//   - app (*fiber.App): A pointer to a fiber.App struct.
+//   - cache (*hermes.Cache): A pointer to a hermes.Cache struct.
+//   - config (Config): The settings to use.
+//
+// Returns:
+//   - None
+func SetRouterWithConfig(app *fiber.App, cache *hermes.Cache, config Config) {
+	if config.MaxMessageSize < 1 {
+		config.MaxMessageSize = DefaultMaxMessageSize
+	}
+
 	// Init a new socket
 	var socket *Socket = &Socket{
 		active: false,
@@ -20,6 +43,11 @@ func SetRouter(app *fiber.App, cache *hermes.Cache) {
 
 	// Middleware
 	app.Use("/ws", func(c *fiber.Ctx) error {
+		// Check if the website can connect
+		if !config.isAllowedOrigin(c) {
+			return fiber.ErrForbidden
+		}
+
 		// Check if the socket is active
 		if socket.IsActive() {
 			return fiber.ErrLocked
@@ -46,6 +74,7 @@ func SetRouter(app *fiber.App, cache *hermes.Cache) {
 			return
 		}
 		defer socket.SetInactive()
+		c.SetReadLimit(config.MaxMessageSize)
 
 		for {
 			// Read the message
@@ -58,7 +87,12 @@ func SetRouter(app *fiber.App, cache *hermes.Cache) {
 			}
 
 			// Send the response
-			if err := c.WriteMessage(websocket.TextMessage, handleMessage(msg, cache)); err != nil {
+			var response []byte = handleMessage(msg, cache)
+			if err := c.SetWriteDeadline(time.Now().Add(writeTimeout)); err != nil {
+				log.Println("write:", err)
+				return
+			}
+			if err := c.WriteMessage(websocket.TextMessage, response); err != nil {
 				log.Println("write:", err)
 				return
 			}

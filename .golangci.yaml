@@ -5,6 +5,9 @@ linters:
     - errorlint
     - gosec
   settings:
+    gosec:
+      excludes:
+        - G602 # reports slice indices that are already checked
     staticcheck:
       checks:
         - all
