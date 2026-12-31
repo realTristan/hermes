@@ -4,6 +4,9 @@ go 1.27.0
 
 toolchain go1.27.5
 
+// One of the npm packages for the website contains Go code
+ignore ./website
+
 require (
 	github.com/fasthttp/websocket v1.5.12
 	github.com/gofiber/contrib/websocket v1.3.4

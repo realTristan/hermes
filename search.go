@@ -10,7 +10,7 @@ import (
 type SearchParams struct {
 	// The search query
 	Query string
-	// The limit of search results to return
+	// The limit of search results to return. The default is 10
 	Limit int
 	// A boolean to indicate whether the search should be strict or not
 	Strict bool
