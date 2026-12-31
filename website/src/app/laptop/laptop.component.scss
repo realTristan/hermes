@@ -6,7 +6,7 @@
     position: relative;
     z-index: 1;
     padding: 3%;
-    border-radius: 2rem;
+    border-radius: min(2rem, 5vw);
     background: #ecf1f7;
     background-image: linear-gradient(to bottom, #333, #111);
     box-shadow: 0 0.1rem 0 #cfcfcf;
@@ -16,7 +16,6 @@
       display: block;
       max-width: 100%;
       height: auto;
-      aspect-ratio: attr(width) / attr(height);
       background: #000;
     }
   }

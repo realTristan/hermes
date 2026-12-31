@@ -1,5 +1,5 @@
 <app-window>
-  <pre class="flex-1 items-center -ml-9 mt-8 mr-4 overflow-auto">
+  <pre tabindex="0" class="flex-1 items-center -ml-9 mt-8 mr-4 overflow-auto">
         <mark class="keyword">func</mark> <mark class="declaration">main</mark>() {{'{'}}
             <mark class="comment">// Initialize the cache</mark>
             cache <mark class="operator">:=</mark> hermes.<mark class="function">InitCache</mark>()
@@ -7,8 +7,8 @@
             
             <mark class="comment">// Set a value in the cache with the key "user_id"</mark>
             cache<mark class="punctuation">.</mark><mark class="function">Set</mark>(<mark class="value">"user_id"</mark>, map[<mark class="value">string</mark>]<mark class="value">any </mark>{{'{'}} 
-                <mark class="value">"name"</mark>:       cache.<mark class="function">WithFT</mark>(<mark class="value">"tristan"</mark>),
-                <mark class="value">"age"</mark>:        <mark class="value">17</mark>,
+                <mark class="value">"name"</mark>: cache.<mark class="function">WithFT</mark>(<mark class="value">"tristan"</mark>),
+                <mark class="value">"age"</mark>:  <mark class="value">17</mark>,
             {{'}'}})
 
             <mark class="comment">// Search for the word "tristan"</mark>
