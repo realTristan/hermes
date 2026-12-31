@@ -7,27 +7,15 @@ import (
 )
 
 func insert_key_merge() {
-	var cache *hermes.Cache = hermes.InitCache()
+	var cache *hermes.Cache = initFTCache()
 
-	// Initialize the FT cache
-	cache.FTInit(-1, -1, 3)
-	cache.Set("user_id1", map[string]any{
-		"name": cache.WithFT("tristan"),
-		"age":  17,
-	})
-	cache.Set("user_id2", map[string]any{
-		"name": cache.WithFT("tris is cool"),
-		"age":  17,
-	})
+	// Set data
+	cache.Set("user_id1", newUser(cache.WithFT("tristan")))
+	cache.Set("user_id2", newUser(cache.WithFT("tris is cool")))
 
 	// Search for tris
-	var result, _ = cache.Search(hermes.SearchParams{
-		Query:  "tris is",
-		Limit:  100,
-		Strict: false,
-	})
-	fmt.Println(result)
+	fmt.Println(cache.Search(newSearchParams("tris is")))
 
 	// print cache info
-	fmt.Println(cache.InfoForTesting())
+	printInfo(cache)
 }

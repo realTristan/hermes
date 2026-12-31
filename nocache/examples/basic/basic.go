@@ -2,42 +2,60 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"time"
 
 	hermes "github.com/realTristan/hermes/nocache"
 )
 
+// The settings for the search
+const (
+	dataPath      string = "../../../testing/data/data_array.json"
+	minWordLength int    = 3
+	searchLimit   int    = 100
+)
+
 // Main function
 func main() {
-	// Define variables
-	var (
-		// Initialize the full text
-		ft, _ = hermes.InitWithJson("../../../testing/data/data_array.json", 3)
+	// Initialize the full text
+	ft, err := hermes.InitWithJson(dataPath, minWordLength)
+	if err != nil {
+		log.Fatal(err)
+	}
 
-		// Track the start time
-		start time.Time = time.Now()
+	search(ft)
+	searchWithKey(ft)
+}
 
-		// Search for a word in the cache
-		// @params: query, limit, strict
-		res, _ = ft.Search(hermes.SearchParams{
-			Query:  "computer",
-			Limit:  100,
-			Strict: false,
-		})
-	)
+// Search for a word in the cache
+func search(ft *hermes.FullText) {
+	var start time.Time = time.Now()
 
-	// Print the duration
+	res, err := ft.Search(hermes.SearchParams{
+		Query:  "computer",
+		Limit:  searchLimit,
+		Strict: false,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	printResults(res, start)
+}
+
+// Search in values with key
+func searchWithKey(ft *hermes.FullText) {
+	var start time.Time = time.Now()
+
+	res, err := ft.SearchWithKey("CS", "title", searchLimit)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	printResults(res, start)
+}
+
+// Print the amount of results and the duration
+func printResults(res []map[string]any, start time.Time) {
 	fmt.Printf("\nFound %v results in %v", len(res), time.Since(start))
-
-	// Search in values with key
-	var (
-		// Track the start time
-		start2 time.Time = time.Now()
-
-		// Search for a word in the cache
-		res2, _ = ft.SearchWithKey("CS", "title", 100)
-	)
-
-	// Print the duration
-	fmt.Printf("\nFound %v results in %v", len(res2), time.Since(start2))
 }

@@ -6,39 +6,27 @@ import (
 	hermes "github.com/realTristan/hermes"
 )
 
+// Test FTClean()
 func clean() {
-	var cache *hermes.Cache = hermes.InitCache()
-
-	// Test CleanFT()
-	var data = map[string]any{
-		"name": "tristan",
-		"age":  17,
-	}
+	var (
+		cache *hermes.Cache       = hermes.InitCache()
+		query hermes.SearchParams = newSearchParams("tristan")
+	)
 
 	// Set data
-	cache.Set("user_id1", data)
-	cache.Set("user_id1", data)
-	cache.Set("user_id2", data)
+	cache.Set("user_id1", newUser("tristan"))
+	cache.Set("user_id1", newUser("tristan"))
+	cache.Set("user_id2", newUser("tristan"))
 
 	// Initialize the FT cache
-	cache.FTInit(-1, -1, 3)
+	cache.FTInit(maxSize, maxBytes, minWordLength)
 
 	// Search for a word in the cache
-	var result, _ = cache.SearchOneWord(hermes.SearchParams{
-		Query:  "tristan",
-		Limit:  100,
-		Strict: false,
-	})
-	fmt.Println(result)
+	fmt.Println(cache.SearchOneWord(query))
 
 	// Clean
 	cache.FTClean()
 
 	// Search for a word in the cache
-	result, _ = cache.SearchOneWord(hermes.SearchParams{
-		Query:  "tristan",
-		Limit:  100,
-		Strict: false,
-	})
-	fmt.Println(result)
+	fmt.Println(cache.SearchOneWord(query))
 }

@@ -6,66 +6,65 @@ import (
 	Hermes "github.com/realTristan/hermes"
 )
 
+// The settings for the FT cache
+const (
+	maxSize       int = 3
+	maxBytes      int = -1
+	minWordLength int = -1
+)
+
+// The age of the test users
+const userAge int = 17
+
+// The keys that are used by the test
+var keys []string = []string{"user_id1", "user_id2", "user_id3"}
+
+// Test Set, Get, Delete, Clean, Length, Values, Keys, and Exists
 func main() {
 	var cache *Hermes.Cache = Hermes.InitCache()
-	cache.FTInit(3, -1, -1)
+	cache.FTInit(maxSize, maxBytes, minWordLength)
 
-	// Test Set, Get, Delete, Clean, Length, Values, Keys, and Exists
-	var data = map[string]any{
-		"name": cache.WithFT("Tristan"),
-		"age":  17,
-	}
+	// Set data. The second time returns an error, because the keys already exist
+	setData(cache)
+	setData(cache)
 
-	// Set data
-	cache.Set("user_id1", data)
-	cache.Set("user_id1", data)
-	cache.Set("user_id2", data)
-	cache.Set("user_id3", data)
-
-	// Get data
-	fmt.Println(cache.Get("user_id1"))
-	fmt.Println(cache.Get("user_id2"))
-	fmt.Println(cache.Get("user_id3"))
-
-	// Exists
-	fmt.Println(cache.Exists("user_id1"))
-	fmt.Println(cache.Exists("user_id2"))
-
-	// Length
-	fmt.Println(cache.Length())
-
-	// Values
-	fmt.Println(cache.Values())
-
-	// Keys
-	fmt.Println(cache.Keys())
+	printEntries(cache)
+	printContents(cache)
 
 	// Delete data
-	cache.Delete("user_id1")
-
-	// Exists
-	fmt.Println(cache.Exists("user_id1"))
-	fmt.Println(cache.Exists("user_id2"))
-
-	// Get data
-	fmt.Println(cache.Get("user_id1"))
-	fmt.Println(cache.Get("user_id2"))
-	fmt.Println(cache.Get("user_id3"))
+	cache.Delete(keys[0])
+	printEntries(cache)
 
 	// Clean data
 	cache.Clean()
+	printEntries(cache)
+	printContents(cache)
+}
 
-	// Get data
-	fmt.Println(cache.Get("user_id1"))
-	fmt.Println(cache.Get("user_id2"))
-	fmt.Println(cache.Get("user_id3"))
+// Set the same data for all of the keys
+func setData(cache *Hermes.Cache) {
+	var data = map[string]any{
+		"name": cache.WithFT("Tristan"),
+		"age":  userAge,
+	}
 
-	// Length
+	for _, key := range keys {
+		if err := cache.Set(key, data); err != nil {
+			fmt.Println(err)
+		}
+	}
+}
+
+// Print the data for all of the keys, and whether they exist
+func printEntries(cache *Hermes.Cache) {
+	for _, key := range keys {
+		fmt.Println(key, cache.Exists(key), cache.Get(key))
+	}
+}
+
+// Print the length, values, and keys
+func printContents(cache *Hermes.Cache) {
 	fmt.Println(cache.Length())
-
-	// Values
 	fmt.Println(cache.Values())
-
-	// Keys
 	fmt.Println(cache.Keys())
 }

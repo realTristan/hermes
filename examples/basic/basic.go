@@ -13,23 +13,35 @@ import (
 	hermes "github.com/realTristan/hermes"
 )
 
+// The settings for the search
+const (
+	dataPath      string = "../../testing/data/data_hash.json"
+	minWordLength int    = 3
+	searchLimit   int    = 100
+)
+
 // Initialize the cache
 var cache *hermes.Cache = hermes.InitCache()
 
 func main() {
 	// Initialize the full-text cache
-	if err := cache.FTInitWithJson("../../testing/data/data_hash.json", -1, -1, 3); err != nil {
+	if err := cache.FTInitWithJson(dataPath, -1, -1, minWordLength); err != nil {
 		log.Fatal(err)
 	}
 
 	// Search for a word in the cache
 	var startTime time.Time = time.Now()
-	var res, _ = cache.Search(hermes.SearchParams{
+
+	res, err := cache.Search(hermes.SearchParams{
 		Query:  "computer",
-		Limit:  100,
+		Limit:  searchLimit,
 		Strict: false,
 	})
-	var duration time.Duration = time.Since(startTime)
-	fmt.Println("Search took", duration)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// Print the duration and results
+	fmt.Println("Search took", time.Since(startTime))
 	fmt.Println("Search results:", len(res))
 }

@@ -7,92 +7,85 @@ import (
 	hermes "github.com/realTristan/hermes"
 )
 
+const (
+	firstKey      string = "user_id"
+	secondKey     string = "user_id2"
+	searchQuery   string = "tristan"
+	searchLimit   int    = 100
+	minWordLength int    = 3
+	userAge       int    = 17
+)
+
 func main() {
-	// Cache
 	var cache *hermes.Cache = hermes.InitCache()
 
-	/* Initialize the FT cache
-	if err := cache.InitFTWithJson("../../data/data_hash.json", maxWords, maxSizeBytes, schema); err != nil {
-		fmt.Println(err)
-	}
-	*/
-	// cache.Info()
-
 	// Initialize the FT cache
-	if err := cache.FTInit(-1, -1, 3); err != nil {
+	if err := cache.FTInit(-1, -1, minWordLength); err != nil {
 		fmt.Println(err)
 	}
 
-	// The data for the user_id and user_id2 key
-	var data = map[string]any{
+	duration("Set", func() {
+		set(cache)
+	})
+
+	duration("Get", func() {
+		fmt.Println(cache.Get(firstKey))
+	})
+
+	duration("Search", func() {
+		search(cache)
+	})
+
+	duration("Delete", func() {
+		cache.Delete(firstKey)
+	})
+
+	duration("Search", func() {
+		search(cache)
+	})
+}
+
+// Set two values, using both of the ways to create a full-text value
+func set(cache *hermes.Cache) {
+	var err error = cache.Set(firstKey, map[string]any{
 		"name": cache.WithFT("tristan1"),
-		"age":  17,
+		"age":  userAge,
+	})
+	if err != nil {
+		fmt.Println(err)
 	}
-	var data2 = map[string]any{
+
+	err = cache.Set(secondKey, map[string]any{
 		"name": map[string]any{
 			"$hermes.full_text": true,
 			"$hermes.value":     "tristan2",
 		},
-		"age": 17,
+		"age": userAge,
+	})
+	if err != nil {
+		fmt.Println(err)
+	}
+}
+
+// Search for a word, and print the results
+func search(cache *hermes.Cache) {
+	results, err := cache.SearchOneWord(hermes.SearchParams{
+		Query:  searchQuery,
+		Limit:  searchLimit,
+		Strict: false,
+	})
+	if err != nil {
+		fmt.Println(err)
 	}
 
-	// Set the value in the cache
-	duration("Set", func() {
-		if err := cache.Set("user_id", data); err != nil {
-			fmt.Println(err)
-		}
-
-		if err := cache.Set("user_id2", data2); err != nil {
-			fmt.Println(err)
-		}
-	})
-
-	// Get the user_id value
-	duration("Get", func() {
-		var user = cache.Get("user_id")
-		fmt.Println(user)
-	})
-
-	// Search for a word in the cache
-	duration("Search", func() {
-		var result, _ = cache.SearchOneWord(hermes.SearchParams{
-			Query:  "tristan",
-			Limit:  100,
-			Strict: false,
-		})
-		fmt.Println(result)
-	})
-
-	// Print all the cache info
-	//cache.Info()
-
-	/* Reset the FT cache
-	if err := cache.ResetFT(maxWords, maxSizeBytes, schema); err != nil {
-		fmt.Println(err)
-	}*/
-
-	// Delete the user_id key
-	duration("Delete", func() {
-		cache.Delete("user_id")
-	})
-
-	// Search for a word in the cache
-	duration("Search", func() {
-		var result, _ = cache.SearchOneWord(hermes.SearchParams{
-			Query:  "tristan",
-			Limit:  100,
-			Strict: false,
-		})
-		fmt.Println(result)
-	})
-
-	// Print all the cache info
-	//cache.Info()
+	fmt.Println(results)
 }
 
 // Track the duration of a function
 func duration(key string, f func()) {
 	var start time.Time = time.Now()
+
 	f()
+
 	fmt.Printf("\nExecution Duration for %s: %s\n", key, time.Since(start))
 }

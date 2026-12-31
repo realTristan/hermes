@@ -10,50 +10,48 @@ import (
 	utils "github.com/realTristan/hermes/utils"
 )
 
+const (
+	testWord    string = "computer"
+	repetitions int    = 100
+)
+
+type (
+	compressFunc   func(v []byte) ([]byte, error)
+	decompressFunc func(v []byte) (string, error)
+)
+
 func main() {
-	var v string = strings.Repeat("computer", 100)
-	TestGzip(v)
-	TestZlib(v)
+	var value string = strings.Repeat(testWord, repetitions)
+
+	testCompression("gzip", value, gzip.Compress, gzip.Decompress)
+	testCompression("zlib", value, zlib.Compress, zlib.Decompress)
 }
 
-// Test the zlib compression and decompression functions.
-func TestZlib(v string) {
-	fmt.Println("zlib")
-	var (
-		b   []byte
-		err error
-		st  time.Time = time.Now()
-	)
-	if b, err = zlib.Compress([]byte(v)); err != nil {
-		panic(err)
-	}
-	fmt.Println(time.Since(st))
-	st = time.Now()
-	if v, err = zlib.Decompress(b); err != nil {
-		panic(err)
-	}
-	fmt.Println(time.Since(st))
-	fmt.Println(utils.Size(v))
-	fmt.Println(utils.Size(b))
-}
+// Compress and decompress a value, and print the durations and sizes
+func testCompression(name string, value string, compress compressFunc, decompress decompressFunc) {
+	fmt.Println(name)
 
-// Test the gzip compression and decompression functions.
-func TestGzip(v string) {
-	fmt.Println("gzip")
-	var (
-		b   []byte
-		err error
-		st  time.Time = time.Now()
-	)
-	if b, err = gzip.Compress([]byte(v)); err != nil {
+	// Compress the value
+	var start time.Time = time.Now()
+
+	compressed, err := compress([]byte(value))
+	if err != nil {
 		panic(err)
 	}
-	fmt.Println(time.Since(st))
-	st = time.Now()
-	if v, err = gzip.Decompress(b); err != nil {
+
+	fmt.Println(time.Since(start))
+
+	// Decompress the value
+	start = time.Now()
+
+	decompressed, err := decompress(compressed)
+	if err != nil {
 		panic(err)
 	}
-	fmt.Println(time.Since(st))
-	fmt.Println(utils.Size(v))
-	fmt.Println(utils.Size(b))
+
+	fmt.Println(time.Since(start))
+
+	// Print the sizes
+	fmt.Println(utils.Size(decompressed))
+	fmt.Println(utils.Size(compressed))
 }
