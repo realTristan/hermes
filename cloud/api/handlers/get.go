@@ -39,6 +39,17 @@ func Get(c *hermes.Cache) func(ctx *fiber.Ctx) error {
 //   - func(ctx *fiber.Ctx) error: A fiber context handler function that gets all the data from the cache and returns a success message with a JSON-encoded string of the data or an error message if the retrieval or encoding fails.
 func GetAll(c *hermes.Cache) func(ctx *fiber.Ctx) error {
 	return func(ctx *fiber.Ctx) error {
-		return nil
+		var data map[string]map[string]any = map[string]map[string]any{}
+		for _, key := range c.Keys() {
+			// The key could have been deleted since getting the keys
+			if value := c.Get(key); value != nil {
+				data[key] = value
+			}
+		}
+		if data, err := json.Marshal(data); err != nil {
+			return ctx.Send(utils.Error(err))
+		} else {
+			return ctx.Send(data)
+		}
 	}
 }

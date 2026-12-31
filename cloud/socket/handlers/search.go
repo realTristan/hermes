@@ -152,11 +152,10 @@ func SearchValues(p *utils.Params, c *hermes.Cache) []byte {
 //   - []byte: A JSON-encoded byte slice containing the search results or an error message if the search fails.
 func SearchWithKey(p *utils.Params, c *hermes.Cache) []byte {
 	var (
-		key    string
-		query  string
-		err    error
-		limit  int
-		schema map[string]bool
+		key   string
+		query string
+		err   error
+		limit int
 	)
 
 	// Get the query from the params
@@ -171,11 +170,6 @@ func SearchWithKey(p *utils.Params, c *hermes.Cache) []byte {
 
 	// Get the limit from the params
 	if err := utils.GetLimitParam(p, &limit); err != nil {
-		return utils.Error(err)
-	}
-
-	// Get the schema from the params
-	if err := utils.GetSchemaParam(p, &schema); err != nil {
 		return utils.Error(err)
 	}
 

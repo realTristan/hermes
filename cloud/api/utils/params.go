@@ -2,7 +2,6 @@ package utils
 
 import (
 	"errors"
-	"fmt"
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
@@ -33,7 +32,6 @@ func GetValueParam[T any](ctx *fiber.Ctx, value *T) error {
 //   - error: An error message if the "maxsize" query parameter is invalid or cannot be converted to an integer, or nil if the retrieval is successful.
 func GetMaxSizeParam(ctx *fiber.Ctx, maxSize *int) error {
 	if s := ctx.Query("maxsize"); len(s) == 0 {
-		fmt.Println(s)
 		return errors.New("invalid maxsize")
 	} else if i, err := strconv.Atoi(s); err != nil {
 		return err

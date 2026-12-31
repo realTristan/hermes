@@ -4,8 +4,8 @@ import (
 	"log"
 	"sync"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/contrib/websocket"
+	"github.com/gofiber/fiber/v2"
 	hermes "github.com/realTristan/hermes"
 	utils "github.com/realTristan/hermes/cloud/socket/utils"
 )
@@ -30,9 +30,6 @@ func SetRouter(app *fiber.App, cache *hermes.Cache) {
 			// Allow Locals
 			c.Locals("allowed", true)
 
-			// Set the socket to active
-			socket.SetActive()
-
 			// Return the next handler
 			return c.Next()
 		}
@@ -43,45 +40,49 @@ func SetRouter(app *fiber.App, cache *hermes.Cache) {
 
 	// Main websocket handler
 	app.Get("/ws/hermes", websocket.New(func(c *websocket.Conn) {
+		// Only one connection can be active at a time. It has to be set to active in
+		// here and not in the middleware, because the upgrade could still fail there.
+		if !socket.TrySetActive() {
+			return
+		}
+		defer socket.SetInactive()
+
 		for {
-			var (
-				msg []byte
-				err error
-			)
-
 			// Read the message
-			if _, msg, err = c.ReadMessage(); err != nil {
-				log.Println("read:", err)
-				if IsCloseError(err) {
-					socket.SetInactive()
+			_, msg, err := c.ReadMessage()
+			if err != nil {
+				if !utils.IsSocketCloseError(err) {
+					log.Println("read:", err)
 				}
-				break
+				return
 			}
 
-			// Get the data
-			var p *utils.Params
-			if p, err = utils.ParseParams(msg); err != nil {
-				log.Println("parse:", err)
-				break
-			}
-
-			// Get the function
-			var function string
-			if function, err = p.GetFunction(); err != nil {
-				log.Println("function:", err)
-				break
-			}
-
-			// Check if the function exists
-			if fn, ok := Functions[function]; !ok {
-				if c.WriteMessage(websocket.TextMessage, []byte("Function not found")) != nil {
-					log.Println("write:", err)
-					break
-				}
-			} else if c.WriteMessage(websocket.TextMessage, fn(p, cache)) != nil {
-				log.Println("function:", err)
-				break
+			// Send the response
+			if err := c.WriteMessage(websocket.TextMessage, handleMessage(msg, cache)); err != nil {
+				log.Println("write:", err)
+				return
 			}
 		}
 	}))
+}
+
+// handleMessage calls the function that a message asks for, and returns the response.
+func handleMessage(msg []byte, cache *hermes.Cache) []byte {
+	// Get the data
+	p, err := utils.ParseParams(msg)
+	if err != nil {
+		return utils.Error(err)
+	}
+
+	// Get the function
+	function, err := p.GetFunction()
+	if err != nil {
+		return utils.Error(err)
+	}
+
+	// Check if the function exists
+	if fn, ok := Functions[function]; ok {
+		return fn(p, cache)
+	}
+	return utils.Error("function not found")
 }

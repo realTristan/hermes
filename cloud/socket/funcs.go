@@ -15,6 +15,7 @@ var Functions = map[string]func(*utils.Params, *hermes.Cache) []byte{
 	"cache.get":           handlers.Get,
 	"cache.get.all":       handlers.GetAll,
 	"cache.keys":          handlers.Keys,
+	"cache.values":        handlers.Values,
 	"cache.info":          handlers.Info,
 	"cache.info.testing":  handlers.InfoForTesting,
 	"cache.exists":        handlers.Exists,

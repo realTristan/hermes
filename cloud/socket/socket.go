@@ -17,6 +17,18 @@ func (s *Socket) SetActive() {
 	s.active = true
 }
 
+// Set the socket to active, unless it already is.
+// Returns whether the socket was inactive.
+func (s *Socket) TrySetActive() bool {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if s.active {
+		return false
+	}
+	s.active = true
+	return true
+}
+
 // Set the socket to inactive
 func (s *Socket) SetInactive() {
 	s.mutex.Lock()

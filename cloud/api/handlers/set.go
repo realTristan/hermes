@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"strings"
+
 	"github.com/gofiber/fiber/v2"
 	hermes "github.com/realTristan/hermes"
 	utils "github.com/realTristan/hermes/cloud/api/utils"
@@ -29,7 +31,8 @@ func Set(c *hermes.Cache) func(ctx *fiber.Ctx) error {
 		}
 
 		// Set the value in the cache
-		if err := c.Set(key, value); err != nil {
+		// The key has to be copied, because fiber reuses the request's memory
+		if err := c.Set(strings.Clone(key), value); err != nil {
 			return ctx.Send(utils.Error(err))
 		}
 		return ctx.Send(utils.Success("null"))

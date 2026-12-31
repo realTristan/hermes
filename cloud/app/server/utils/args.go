@@ -48,6 +48,9 @@ func GetArgData(args []string) (*Data, error) {
 
 // Check if a string is a number
 func isNum(s string) bool {
+	if len(s) == 0 {
+		return false
+	}
 	for _, c := range s {
 		if c < '0' || c > '9' {
 			return false

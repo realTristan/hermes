@@ -14,7 +14,7 @@ import (
 // Main function
 func main() {
 	// Verify that the user is trying to serve the cache
-	if len(os.Args) < 1 || os.Args[1] != "serve" {
+	if len(os.Args) < 2 || os.Args[1] != "serve" {
 		panic("incorrect usage. example: ./hermes serve -p {port}")
 	}
 

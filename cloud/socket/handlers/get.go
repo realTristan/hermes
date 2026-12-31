@@ -40,5 +40,16 @@ func Get(p *utils.Params, c *hermes.Cache) []byte {
 // Returns:
 //   - []byte: A JSON-encoded byte slice containing all data from the cache or an error message if the retrieval fails.
 func GetAll(_ *utils.Params, c *hermes.Cache) []byte {
-	return nil
+	var data map[string]map[string]any = map[string]map[string]any{}
+	for _, key := range c.Keys() {
+		// The key could have been deleted since getting the keys
+		if value := c.Get(key); value != nil {
+			data[key] = value
+		}
+	}
+	if data, err := json.Marshal(data); err != nil {
+		return utils.Error(err)
+	} else {
+		return data
+	}
 }
