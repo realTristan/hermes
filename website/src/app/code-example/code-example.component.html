@@ -1,23 +1,24 @@
 <app-window>
-  <pre tabindex="0" class="flex-1 items-center -ml-9 mt-8 mr-4 overflow-auto">
-        <mark class="keyword">func</mark> <mark class="declaration">main</mark>() {{'{'}}
-            <mark class="comment">// Initialize the cache</mark>
-            cache <mark class="operator">:=</mark> hermes.<mark class="function">InitCache</mark>()
-            cache<mark class="punctuation">.</mark><mark class="function">FTInit</mark>(<mark class="value">10</mark>, <mark class="value">-1</mark>, <mark class="value">3</mark>)
-            
-            <mark class="comment">// Set a value in the cache with the key "user_id"</mark>
-            cache<mark class="punctuation">.</mark><mark class="function">Set</mark>(<mark class="value">"user_id"</mark>, map[<mark class="value">string</mark>]<mark class="value">any </mark>{{'{'}} 
-                <mark class="value">"name"</mark>: cache.<mark class="function">WithFT</mark>(<mark class="value">"tristan"</mark>),
-                <mark class="value">"age"</mark>:  <mark class="value">17</mark>,
-            {{'}'}})
+  <pre
+    tabindex="0"
+    class="mt-6 overflow-x-auto text-[clamp(10px,2.6vw,14px)] md:px-6 md:pb-4"
+  ><mark class="keyword">func</mark> <mark class="declaration">main</mark>() {{'{'}}
+    <mark class="comment">// Initialize the cache</mark>
+    cache <mark class="operator">:=</mark> hermes.<mark class="function">InitCache</mark>()
+    cache<mark class="punctuation">.</mark><mark class="function">FTInit</mark>(<mark class="value">10</mark>, <mark class="value">-1</mark>, <mark class="value">3</mark>)
 
-            <mark class="comment">// Search for the word "tristan"</mark>
-            result, err <mark class="operator">:=</mark> cache<mark class="punctuation">.</mark><mark class="function">Search</mark>(hermes.<mark class="function">SearchParams</mark>{{'{'}} 
-                <mark class="value">Query</mark>:  <mark class="value">"tristan"</mark>,
-                <mark class="value">Limit</mark>:  <mark class="value">100</mark>,
-                <mark class="value">Strict</mark>: <mark class="value">false</mark>,
-            {{'}'}})
-            <mark class="punctuation">fmt</mark><mark class="function">.</mark><mark class="function">Println</mark>(result, err)
-        {{'}'}}
-    </pre>
+    <mark class="comment">// Set a value with the key "user_id"</mark>
+    cache<mark class="punctuation">.</mark><mark class="function">Set</mark>(<mark class="value">"user_id"</mark>, map[<mark class="value">string</mark>]<mark class="value">any </mark>{{'{'}}
+        <mark class="value">"name"</mark>: cache.<mark class="function">WithFT</mark>(<mark class="value">"tristan"</mark>),
+        <mark class="value">"age"</mark>:  <mark class="value">17</mark>,
+    {{'}'}})
+
+    <mark class="comment">// Search for the word "tristan"</mark>
+    result, err <mark class="operator">:=</mark> cache<mark class="punctuation">.</mark><mark class="function">Search</mark>(hermes.<mark class="function">SearchParams</mark>{{'{'}}
+        <mark class="value">Query</mark>:  <mark class="value">"tristan"</mark>,
+        <mark class="value">Limit</mark>:  <mark class="value">100</mark>,
+        <mark class="value">Strict</mark>: <mark class="value">false</mark>,
+    {{'}'}})
+    <mark class="punctuation">fmt</mark><mark class="function">.</mark><mark class="function">Println</mark>(result, err)
+{{'}'}}</pre>
 </app-window>

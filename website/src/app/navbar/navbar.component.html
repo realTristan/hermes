@@ -1,13 +1,13 @@
 <nav class="flex flex-col md:flex-row md:items-center m-4">
-  <div class="flex items-center">
-    <img src="assets/images/logo.png" alt="" width="48" height="48" class="w-12 h-12 object-contain m-4 mr-1" />
-    <span class="m-5 font-black text-4xl">Hermes</span>
+  <div class="flex items-center gap-4 p-2 md:p-4">
+    <img src="assets/images/logo.png" alt="" width="48" height="48" class="w-12 h-12 object-contain" />
+    <span class="font-black text-4xl">Hermes</span>
   </div>
   <!-- Spacer -->
   <div class="flex-1"></div>
 
   <!-- Buttons -->
-  <div class="flex px-1 md:px-0 md:gap-2 lg:gap-8">
+  <div class="flex flex-wrap md:flex-nowrap md:gap-2 lg:gap-8">
     @for (link of links; track link.href) {
       <app-navbar-button [text]="link.text" [href]="link.href"></app-navbar-button>
     }
