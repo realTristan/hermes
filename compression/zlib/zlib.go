@@ -7,7 +7,7 @@ import (
 	"io"
 )
 
-// Compress is a function that compresses a value using gzip compression.
+// Compress is a function that compresses a value using zlib compression.
 //
 // Parameters:
 //   - v: A byte slice representing the value to compress.
@@ -36,7 +36,7 @@ func Compress(v []byte) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// Decompress is a function that decompresses a byte slice using gzip decompression.
+// Decompress is a function that decompresses a byte slice using zlib decompression.
 //
 // Parameters:
 //   - v: A byte slice representing the compressed value to decompress.

@@ -202,3 +202,28 @@ func TestDeleteReleasesMemory(t *testing.T) {
 		})
 	}
 }
+
+// FuzzSearch compares the search results for any text and query with the model.
+func FuzzSearch(f *testing.F) {
+	f.Add("Intro to Computer Science", "microcomputer science", "computer science", false)
+	f.Add("caf\u00e9\u00a0\u0130stanbul", "art,design", "ART,design", true)
+	f.Add("a\nb", "\xff", "\xff", false)
+
+	f.Fuzz(func(t *testing.T, first string, second string, query string, strict bool) {
+		if len(utils.NormalizeQuery(query)) == 0 {
+			t.Skip()
+		}
+
+		data := model{"id0": first, "id1": second}
+		cache := newCache(t, first, second)
+
+		results, err := cache.Search(hermes.SearchParams{Query: query, Strict: strict})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got, want := ids(results), data.search(query, strict); !slices.Equal(got, want) {
+			t.Errorf("Search(%q, strict=%t) in %q and %q = %v, want %v", query, strict, first, second, got, want)
+		}
+	})
+}
