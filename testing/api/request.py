@@ -10,17 +10,6 @@ DATA_PATH: str = "data/data_hash.json"
 HEADERS: dict[str, str] = {"Content-Type": "application/json"}
 TEST_KEY: str = "b4a3261059ea6f1b48eb8039e720e0b48d087583"
 
-# The fields to search in
-SEARCH_SCHEMA: dict[str, bool] = {
-    "id": False,
-    "components": False,
-    "units": False,
-    "description": True,
-    "name": True,
-    "pre_requisites": True,
-    "title": True,
-}
-
 
 # Encode a value the way that the API expects it, which is as base64 encoded json
 def encode(value: typing.Any) -> str:
@@ -44,7 +33,6 @@ def test_search() -> None:
         "query": "computer",
         "strict": "false",
         "limit": 100,
-        "schema": encode(SEARCH_SCHEMA),
     }))
 
 
@@ -55,15 +43,6 @@ def test_set_json(data: dict[str, typing.Any]) -> None:
 
 def test_set() -> None:
     print(post("/cache/set", {"key": "testing", "value": encode({"name": "tristan"})}))
-
-
-def test_init_ft_json(data: dict[str, typing.Any]) -> None:
-    print(post("/ft/init/json", {
-        "maxsize": -1,
-        "maxbytes": -1,
-        "minwordlength": 3,
-        "json": encode(data),
-    }))
 
 
 def test_init_ft() -> None:
@@ -98,8 +77,7 @@ def measure_search() -> None:
 
 
 # These can also be added here:
-#   test_init_ft_json(load_data()), test_set_json(load_data())
-#   test_set(), test_get(), test_cache_info()
+#   test_set_json(load_data()), test_set(), test_get(), test_cache_info()
 def main() -> None:
     test_init_ft()
     measure_search()

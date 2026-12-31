@@ -10,14 +10,6 @@ type Socket struct {
 	active bool
 }
 
-// Set the socket to active
-func (s *Socket) SetActive() {
-	s.mutex.Lock()
-	defer s.mutex.Unlock()
-
-	s.active = true
-}
-
 // Set the socket to active, unless it already is.
 // Returns whether the socket was inactive.
 func (s *Socket) TrySetActive() bool {

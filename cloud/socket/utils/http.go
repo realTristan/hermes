@@ -13,13 +13,3 @@ import (
 func Error[T any](err T) []byte {
 	return operations.Error(err)
 }
-
-// Success is a function that returns a success message with the provided data.
-// Parameters:
-//   - v (T): The data to include in the success message. Strings are expected to already be JSON-encoded.
-//
-// Returns:
-//   - []byte: A byte slice containing the success message with the provided data.
-func Success[T any](v T) []byte {
-	return operations.Success(v)
-}

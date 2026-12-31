@@ -31,8 +31,14 @@ type Store interface {
 func (x *Index) Search(store Store, sp SearchParams) []map[string]any {
 	// If there's only one word, search for the words containing it
 	var words []string = strings.Split(sp.Query, " ")
-	if len(words) == 1 {
+	if len(words) == 1 && slices.Equal(utils.Words(sp.Query, 0), words) {
 		return x.SearchOneWord(store, sp)
+	}
+
+	// The words in the index don't have any punctuation around them, so a word
+	// like "guide," can only be found in the values
+	if len(words) == 1 {
+		return searchPhrase(store, store.IDs(), nil, sp)
 	}
 
 	ids, found := x.Candidates(words)
@@ -40,7 +46,7 @@ func (x *Index) Search(store Store, sp SearchParams) []map[string]any {
 		ids = store.IDs()
 	}
 
-	return x.searchPhrase(store, ids, sp)
+	return searchPhrase(store, ids, x.firstWordIDs(sp.Query), sp)
 }
 
 // SearchOneWord is a method of the Index struct that finds the entries with a word that contains
@@ -93,13 +99,10 @@ func SearchWithKey(entries iter.Seq[map[string]any], sp SearchParams) []map[stri
 	})
 }
 
-// searchPhrase returns the entries with a value that contains the entire query. The first
-// word of the query has to be a full word, unless it isn't in the index.
-func (x *Index) searchPhrase(store Store, ids []uint32, sp SearchParams) []map[string]any {
-	var (
-		result   []map[string]any = []map[string]any{}
-		firstIDs []uint32         = x.firstWordIDs(sp.Query)
-	)
+// searchPhrase returns the entries with a value that contains the entire query. They also have
+// to be in firstIDs, unless it's empty.
+func searchPhrase(store Store, ids []uint32, firstIDs []uint32, sp SearchParams) []map[string]any {
+	var result []map[string]any = []map[string]any{}
 
 	for _, id := range ids {
 		if len(result) >= sp.Limit {

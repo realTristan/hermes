@@ -30,8 +30,9 @@ type SearchParams struct {
 //     The keys of the map correspond to the column names of the data that were searched and returned in the result.
 //   - error: An error if the query or limit is invalid.
 //
-// If the query has more than one word, then the results are the entries that have a value containing the entire query.
-// The first word of the query has to be a full word. The strict parameter only applies to queries with a single word.
+// If the query has more than one word, or punctuation like in "student's", then the results are the entries that have a value
+// containing the entire query. If there's more than one word, then the first one has to be a full word. The strict parameter
+// only applies to queries with a single word and no punctuation.
 //
 // The returned maps are the ones stored in the index. They must not be modified.
 func (ft *FullText) Search(sp SearchParams) ([]map[string]any, error) {

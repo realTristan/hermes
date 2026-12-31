@@ -201,29 +201,43 @@ func TestReconnect(t *testing.T) {
 	send(t, connect(t, addr), `{"function":"cache.length"}`)
 }
 
+// originHeader returns the headers that a browser sends. The ones that are empty are left out.
+func originHeader(addr string, origin string, host string) http.Header {
+	header := http.Header{}
+	if origin != "" {
+		header.Set("Origin", strings.Replace(origin, "HOST", strings.TrimPrefix(addr, "ws://"), 1))
+	}
+
+	if host != "" {
+		header.Set("Host", host)
+	}
+
+	return header
+}
+
 func TestAllowedOrigins(t *testing.T) {
 	for _, test := range []struct {
 		name    string
 		allowed []string
 		origin  string // HOST is replaced by the address of the server
+		host    string // The Host header, or the address of the server if it's empty
 		ok      bool
 	}{
-		{"no origin", nil, "", true},
-		{"same host", nil, "http://HOST", true},
-		{"other website", nil, "https://example.com", false},
-		{"other port", nil, "http://127.0.0.1:1", false},
-		{"null", nil, "null", false},
-		{"allowed website", []string{"https://example.com"}, "https://example.com", true},
-		{"website that isn't allowed", []string{"https://example.com"}, "https://example.com.evil.com", false},
-		{"allow everything", []string{"*"}, "https://example.com", true},
+		{"no origin", nil, "", "", true},
+		{"same host", nil, "http://HOST", "", true},
+		{"localhost", nil, "http://localhost:3000", "localhost:3000", true},
+		{"domain that points to this computer", nil, "http://evil.com:3000", "evil.com:3000", false},
+		{"allowed domain behind a proxy", []string{"https://example.com"}, "https://example.com", "example.com", true},
+		{"other website", nil, "https://example.com", "", false},
+		{"other port", nil, "http://127.0.0.1:1", "", false},
+		{"null", nil, "null", "", false},
+		{"allowed website", []string{"https://example.com"}, "https://example.com", "", true},
+		{"website that isn't allowed", []string{"https://example.com"}, "https://example.com.evil.com", "", false},
+		{"allow everything", []string{"*"}, "https://example.com", "", true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			addr := serve(t, ws.Config{AllowedOrigins: test.allowed})
-
-			header := http.Header{}
-			if test.origin != "" {
-				header.Set("Origin", strings.Replace(test.origin, "HOST", strings.TrimPrefix(addr, "ws://"), 1))
-			}
+			header := originHeader(addr, test.origin, test.host)
 
 			conn, res, err := websocket.DefaultDialer.Dial(addr+"/ws/hermes", header)
 			if err == nil {
