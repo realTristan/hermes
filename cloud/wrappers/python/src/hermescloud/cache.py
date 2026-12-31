@@ -57,6 +57,7 @@ class Cache:
         except BaseException:
             self.ws.close()
             raise
+
     # Send a request and get the decoded response
     def _request(self, request: dict[str, typing.Any]) -> typing.Any:
         return json.loads(self._request_raw(request))

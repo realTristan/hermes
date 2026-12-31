@@ -294,34 +294,3 @@ func toUpperASCII(c byte) byte {
 
 	return c
 }
-
-// RemoveDoubleSpaces is a function that removes double spaces from a given string and returns the modified string.
-//
-// Deprecated: Hermes doesn't use this anymore. NormalizeQuery handles every kind of whitespace.
-//
-// Parameters:
-//   - s (string): The string to remove double spaces from.
-//
-// Returns:
-//   - string: The modified string with double spaces removed.
-func RemoveDoubleSpaces(s string) string {
-	for strings.Contains(s, "  ") {
-		s = strings.ReplaceAll(s, "  ", " ")
-	}
-
-	return s
-}
-
-// Contains is a function that checks if a given string contains another string as a substring.
-//
-// Deprecated: Use strings.Contains instead.
-//
-// Parameters:
-//   - s1 (string): The string to search for the substring.
-//   - s2 (string): The substring to search for in the string.
-//
-// Returns:
-//   - bool: true if the substring is found in the string, false otherwise.
-func Contains(s1 string, s2 string) bool {
-	return strings.Contains(s1, s2)
-}
