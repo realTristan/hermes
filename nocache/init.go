@@ -27,9 +27,10 @@ func InitWithMapSlice(data []map[string]any, minWordLength int) (*FullText, erro
 // This function is thread safe.
 func InitWithJson(file string, minWordLength int) (*FullText, error) {
 	// Read the json data
-	if data, err := utils.ReadJson[[]map[string]any](file); err != nil {
+	data, err := utils.ReadJson[[]map[string]any](file)
+	if err != nil {
 		return nil, err
-	} else {
-		return InitWithMapSlice(data, minWordLength)
 	}
+
+	return InitWithMapSlice(data, minWordLength)
 }

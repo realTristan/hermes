@@ -1,8 +1,9 @@
 package nocache
 
 import (
-	"errors"
 	"strings"
+
+	"github.com/realTristan/hermes/internal/ftindex"
 )
 
 // SearchValues searches for all occurrences of the given query string in the FullText object's data.
@@ -19,11 +20,8 @@ import (
 //
 // Note: The search is case-insensitive.
 func (ft *FullText) SearchValues(sp SearchParams) ([]map[string]any, error) {
-	switch {
-	case len(sp.Query) == 0:
-		return []map[string]any{}, errors.New("invalid query")
-	case sp.Limit < 1:
-		return []map[string]any{}, errors.New("invalid limit")
+	if err := validateSearch(sp.Query, sp.Limit); err != nil {
+		return []map[string]any{}, err
 	}
 
 	// Set the query to lowercase
@@ -33,7 +31,6 @@ func (ft *FullText) SearchValues(sp SearchParams) ([]map[string]any, error) {
 	ft.mutex.RLock()
 	defer ft.mutex.RUnlock()
 
-	// Search the data
 	return ft.searchValues(sp), nil
 }
 
@@ -49,26 +46,17 @@ func (ft *FullText) SearchValues(sp SearchParams) ([]map[string]any, error) {
 //
 // Note: The search is case-insensitive.
 func (ft *FullText) searchValues(sp SearchParams) []map[string]any {
-	// Define variables
 	var result []map[string]any = []map[string]any{}
 
-	// Iterate over the query result
-	for i := 0; i < len(ft.data) && len(result) < sp.Limit; i++ {
-		// Iterate over the keys and values for the data
-		for key, value := range ft.data[i] {
-			// If no schema is provided, search in all of the columns
-			if len(sp.Schema) > 0 && !sp.Schema[key] {
-				continue
-			}
+	for _, item := range ft.data {
+		if len(result) >= sp.Limit {
+			break
+		}
 
-			// Check if the value contains the query
-			if v, ok := value.(string); ok && strings.Contains(strings.ToLower(v), sp.Query) {
-				result = append(result, ft.data[i])
-				break
-			}
+		if ftindex.HasValue(item, sp.Query, sp.Schema) {
+			result = append(result, item)
 		}
 	}
 
-	// Return the result
 	return result
 }

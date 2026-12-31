@@ -1,8 +1,7 @@
 package hermes
 
 import (
-	"errors"
-
+	"github.com/realTristan/hermes/internal/ftindex"
 	utils "github.com/realTristan/hermes/utils"
 )
 
@@ -19,16 +18,8 @@ func (c *Cache) SearchOneWord(sp SearchParams) ([]map[string]any, error) {
 	// Lowercase the query, and remove any extra whitespace
 	sp.Query = utils.NormalizeQuery(sp.Query)
 
-	// If the query is empty, return an error
-	if len(sp.Query) == 0 {
-		return []map[string]any{}, errors.New("invalid query")
-	}
-
-	// If no limit is provided, set it to 10
-	if sp.Limit == 0 {
-		sp.Limit = 10
-	} else if sp.Limit < 0 {
-		return []map[string]any{}, errors.New("invalid limit")
+	if err := sp.validate(); err != nil {
+		return []map[string]any{}, err
 	}
 
 	// Lock the mutex
@@ -37,10 +28,9 @@ func (c *Cache) SearchOneWord(sp SearchParams) ([]map[string]any, error) {
 
 	// Check if the full-text is initialized
 	if c.ft == nil {
-		return []map[string]any{}, errors.New("full-text is not initialized")
+		return []map[string]any{}, errInfoNotInitialized
 	}
 
-	// Search the data
 	return c.searchOneWord(sp), nil
 }
 
@@ -53,72 +43,29 @@ func (c *Cache) SearchOneWord(sp SearchParams) ([]map[string]any, error) {
 //   - []map[string]any: A slice of maps where each map represents a data record that matches the given query.
 //     The keys of the map correspond to the column names of the data that were searched and returned in the result.
 func (c *Cache) searchOneWord(sp SearchParams) []map[string]any {
-	// Define variables
-	var result []map[string]any = []map[string]any{}
-
-	// If the user wants a strict search, just return the result
-	// straight from the cache
 	if sp.Strict {
-		return c.searchOneWordStrict(result, sp)
+		return c.entries(ftindex.SearchExact(c.ft.storage, sp.Query, sp.Limit))
 	}
 
-	// Define a map to store the indices that have already been added
-	var alreadyAdded map[int]struct{} = map[int]struct{}{}
-
-	// Loop through the words
-	for _, word := range c.ft.words {
-		switch {
-		case len(result) >= sp.Limit:
-			return result
-		case !utils.Contains(word, sp.Query):
-			continue
-		}
-
-		// Loop through the cache indices
-		if index, ok := c.ft.storage[word].(int); ok {
-			if _, ok := alreadyAdded[index]; ok {
-				continue
-			}
-			result = append(result, c.data[c.ft.indices[index]])
-			alreadyAdded[index] = struct{}{}
-			continue
-		}
-
-		var indices []int = c.ft.storage[word].([]int)
-		for j := 0; j < len(indices) && len(result) < sp.Limit; j++ {
-			if _, ok := alreadyAdded[indices[j]]; ok {
-				continue
-			}
-
-			// Else, append the index to the result
-			result = append(result, c.data[c.ft.indices[indices[j]]])
-			alreadyAdded[indices[j]] = struct{}{}
-		}
-	}
-
-	// Return the result
-	return result
+	return c.entries(ftindex.SearchContaining(c.ft.storage, c.ft.words, sp.Query, sp.Limit))
 }
 
-// searchOneWordStrict is a method of the Cache struct that searches for a single word in the cache and returns the results.
-// This function is not thread-safe.
+// entries is a method of the Cache struct that returns the cache entries for a slice of full-text indices.
+// This function is not thread-safe, and should only be called from an exported function.
 //
 // Parameters:
-//   - c (c *Cache): A pointer to the Cache struct
-//   - sp (SearchParams): A SearchParams struct containing the search parameters.
+//   - indices ([]int): The full-text indices of the entries.
 //
 // Returns:
-//   - A slice of map[string]any representing the search results.
-func (c *Cache) searchOneWordStrict(result []map[string]any, sp SearchParams) []map[string]any {
-	switch v := c.ft.storage[sp.Query].(type) {
-	case int:
-		result = append(result, c.data[c.ft.indices[v]])
-	case []int:
-		for i := 0; i < len(v) && i < sp.Limit; i++ {
-			result = append(result, c.data[c.ft.indices[v[i]]])
-		}
+//   - []map[string]any: The entries, in the same order as the indices.
+func (c *Cache) entries(indices []int) []map[string]any {
+	var result []map[string]any = make([]map[string]any, len(indices))
+
+	for i, index := range indices {
+		var key string = c.ft.indices[index]
+
+		result[i] = c.data[key]
 	}
 
-	// Return the result
 	return result
 }

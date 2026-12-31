@@ -13,3 +13,27 @@ type SearchParams struct {
 	// Key to search in
 	Key string
 }
+
+// defaultLimit is the limit of search results if none is provided.
+const defaultLimit int = 10
+
+// validate is a method of the SearchParams struct that checks the query and the limit. If no limit is
+// provided, it is set to the default one.
+//
+// Returns:
+//   - error: An error if the query or limit is invalid.
+func (sp *SearchParams) validate() error {
+	if len(sp.Query) == 0 {
+		return errInvalidQuery
+	}
+
+	if sp.Limit < 0 {
+		return errInvalidLimit
+	}
+
+	if sp.Limit == 0 {
+		sp.Limit = defaultLimit
+	}
+
+	return nil
+}

@@ -8,6 +8,7 @@ package hermes
 func (c *Cache) Length() int {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()
+
 	return c.length()
 }
 

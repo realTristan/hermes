@@ -1,7 +1,5 @@
 package hermes
 
-import "errors"
-
 // Clean is a method of the Cache struct that clears the cache contents.
 // If the full-text index is initialized, it is also cleared.
 // This method is thread-safe.
@@ -14,6 +12,7 @@ import "errors"
 func (c *Cache) Clean() {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
+
 	c.clean()
 }
 
@@ -30,6 +29,7 @@ func (c *Cache) clean() {
 	if c.ft != nil {
 		c.ft.clean()
 	}
+
 	c.data = map[string]map[string]any{}
 }
 
@@ -46,7 +46,7 @@ func (c *Cache) FTClean() error {
 
 	// Verify that the full text is initialized
 	if c.ft == nil {
-		return errors.New("full text is not initialized")
+		return errStorageNotInitialized
 	}
 
 	// Clean the ft cache

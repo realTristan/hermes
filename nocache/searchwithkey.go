@@ -1,8 +1,9 @@
 package nocache
 
 import (
-	"errors"
 	"strings"
+
+	"github.com/realTristan/hermes/internal/ftindex"
 )
 
 // SearchWithKey searches for all records containing the given query in the specified key column with a limit of results to return.
@@ -17,13 +18,12 @@ import (
 //     The keys of the map correspond to the column names of the data that were searched and returned in the result.
 //   - error: An error if the query, key or limit is invalid.
 func (ft *FullText) SearchWithKey(query string, key string, limit int) ([]map[string]any, error) {
-	switch {
-	case len(key) == 0:
-		return []map[string]any{}, errors.New("invalid key")
-	case len(query) == 0:
-		return []map[string]any{}, errors.New("invalid query")
-	case limit < 1:
-		return []map[string]any{}, errors.New("invalid limit")
+	if len(key) == 0 {
+		return []map[string]any{}, errInvalidKey
+	}
+
+	if err := validateSearch(query, limit); err != nil {
+		return []map[string]any{}, err
 	}
 
 	// Set the query to lowercase
@@ -33,7 +33,6 @@ func (ft *FullText) SearchWithKey(query string, key string, limit int) ([]map[st
 	ft.mutex.RLock()
 	defer ft.mutex.RUnlock()
 
-	// Search for the query
 	return ft.searchWithKey(query, key, limit), nil
 }
 
@@ -52,23 +51,17 @@ func (ft *FullText) SearchWithKey(query string, key string, limit int) ([]map[st
 //
 // Note: The search is case-insensitive.
 func (ft *FullText) searchWithKey(query string, key string, limit int) []map[string]any {
-	// Define variables
 	var result []map[string]any = []map[string]any{}
 
-	// Iterate over the query result
-	for i := 0; i < len(ft.data); i++ {
-		if v, ok := ft.data[i][key].(string); !ok {
-			continue
-		} else {
-			switch {
-			case len(result) >= limit:
-				return result
-			case strings.Contains(strings.ToLower(v), query):
-				result = append(result, ft.data[i])
-			}
+	for _, item := range ft.data {
+		if len(result) >= limit {
+			break
+		}
+
+		if ftindex.ValueContains(item[key], query) {
+			result = append(result, item)
 		}
 	}
 
-	// Return the result
 	return result
 }

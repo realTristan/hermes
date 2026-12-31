@@ -14,6 +14,7 @@ import "slices"
 func (c *Cache) Delete(key string) {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
+
 	c.delete(key)
 }
 
@@ -51,31 +52,70 @@ func (ft *FullText) delete(key string) {
 		return
 	}
 
-	// Remove the index from every word, and only keep the words that are still in use
-	var words []string = ft.words[:0]
-	for _, word := range ft.words {
-		switch v := ft.storage[word].(type) {
-		case int:
-			if v == index {
-				delete(ft.storage, word)
-				continue
-			}
-		case []int:
-			if i, found := slices.BinarySearch(v, index); !found {
-				break
-			} else if v = slices.Delete(v, i, i+1); len(v) == 1 {
-				ft.storage[word] = v[0]
-			} else {
-				ft.storage[word] = v
-			}
-		}
-		words = append(words, word)
-	}
-	clear(ft.words[len(words):])
-	ft.words = words
-
-	// Remove the key
+	// Remove the entry
+	ft.removeIndex(index)
 	delete(ft.keys, key)
 	delete(ft.indices, index)
 	delete(ft.fields, key)
+}
+
+// removeIndex is a method of the FullText struct that removes an index from every word. Words that aren't in use anymore are deleted.
+// This function is not thread-safe and should only be called from an exported function.
+//
+// Parameters:
+//   - index: The index to remove.
+//
+// Returns:
+//   - None
+func (ft *FullText) removeIndex(index int) {
+	var words []string = ft.words[:0]
+
+	for _, word := range ft.words {
+		if ft.removeWordIndex(word, index) {
+			words = append(words, word)
+		}
+	}
+
+	// Let go of the strings that are left over at the end
+	clear(ft.words[len(words):])
+	ft.words = words
+}
+
+// removeWordIndex is a method of the FullText struct that removes an index from a single word in the storage.
+// This function is not thread-safe and should only be called from an exported function.
+//
+// Parameters:
+//   - word: The word to remove the index from.
+//   - index: The index to remove.
+//
+// Returns:
+//   - A boolean value indicating whether the word is still in use.
+func (ft *FullText) removeWordIndex(word string, index int) bool {
+	switch v := ft.storage[word].(type) {
+	case int:
+		if v == index {
+			delete(ft.storage, word)
+
+			return false
+		}
+
+	case []int:
+		i, found := slices.BinarySearch(v, index)
+		if !found {
+			return true
+		}
+
+		ft.storage[word] = shrinkIndices(slices.Delete(v, i, i+1))
+	}
+
+	return true
+}
+
+// shrinkIndices returns the storage value for a slice of indices, which is an int if there's only one.
+func shrinkIndices(indices []int) any {
+	if len(indices) == 1 {
+		return indices[0]
+	}
+
+	return indices
 }

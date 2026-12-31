@@ -1,7 +1,6 @@
 package hermes
 
 import (
-	"errors"
 	"maps"
 	"slices"
 
@@ -65,6 +64,7 @@ func newFullText(maxSize int, maxBytes int, minWordLength int) *FullText {
 func (c *Cache) FTIsInitialized() bool {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()
+
 	return c.ft != nil
 }
 
@@ -85,7 +85,7 @@ func (c *Cache) FTSetMaxBytes(maxBytes int) error {
 
 	// Check if the ft is initialized
 	if c.ft == nil {
-		return errors.New("full text not initialized")
+		return errLimitsNotInitialized
 	}
 
 	// Check if the current size of the storage is the same as the new max size
@@ -94,10 +94,13 @@ func (c *Cache) FTSetMaxBytes(maxBytes int) error {
 	}
 
 	// Check if the current size of the storage is greater than the new max size
-	if i, err := utils.Size(c.ft.storage); err != nil {
+	size, err := utils.Size(c.ft.storage)
+	if err != nil {
 		return err
-	} else if maxBytes > 0 && i > maxBytes {
-		return errors.New("the current size of the full-text storage is greater than the new max size")
+	}
+
+	if maxBytes > 0 && size > maxBytes {
+		return errStorageTooBig
 	}
 
 	// Set the maxBytes field
@@ -124,7 +127,7 @@ func (c *Cache) FTSetMaxSize(maxSize int) error {
 
 	// Check if the ft is initialized
 	if c.ft == nil {
-		return errors.New("full text not initialized")
+		return errLimitsNotInitialized
 	}
 
 	// Check if the current size of the storage is the same as the new max size
@@ -134,7 +137,7 @@ func (c *Cache) FTSetMaxSize(maxSize int) error {
 
 	// Check if the current size of the storage is greater than the new max size
 	if maxSize > 0 && len(c.ft.storage) > maxSize {
-		return errors.New("the current size of the full-text storage is greater than the new max size")
+		return errStorageTooBig
 	}
 
 	// Set the maxSize field
@@ -156,7 +159,7 @@ func (c *Cache) FTSetMinWordLength(minWordLength int) error {
 
 	// Check if the ft is initialized
 	if c.ft == nil {
-		return errors.New("full text not initialized")
+		return errLimitsNotInitialized
 	}
 
 	// If they're the same
@@ -164,28 +167,69 @@ func (c *Cache) FTSetMinWordLength(minWordLength int) error {
 		return nil
 	}
 
-	// Rebuild the index using the new min word length. The full-text fields
-	// that were set are already plain strings by now, so use the stored field
-	// names to find them.
+	// Rebuild the index using the new min word length
+	ft, err := c.rebuildFullText(minWordLength)
+	if err != nil {
+		return err
+	}
+
+	c.ft = ft
+
+	// Return no error
+	return nil
+}
+
+// rebuildFullText is a method of the Cache struct that indexes the full-text fields of all the entries again.
+// This function is not thread-safe, and should only be called from an exported function.
+//
+// Parameters:
+//   - minWordLength (int): The minimum word length to use for the new index.
+//
+// Returns:
+//   - *FullText: The new full-text index. The one that the cache is using doesn't change.
+//   - error: An error if a storage limit is reached.
+func (c *Cache) rebuildFullText(minWordLength int) (*FullText, error) {
 	var (
 		ft *FullText    = newFullText(c.ft.maxSize, c.ft.maxBytes, minWordLength)
 		ts *TempStorage = NewTempStorage(ft)
 	)
+
 	for _, index := range c.ft.sortedIndices() {
 		var key string = c.ft.indices[index]
-		for _, field := range c.ft.fields[key] {
-			if v, ok := c.data[key][field].(string); !ok {
-				continue
-			} else if err := ts.insert(ft, key, v); err != nil {
-				return err
-			}
+		if err := c.reinsertFields(ts, ft, key); err != nil {
+			return nil, err
 		}
 	}
+
 	ts.updateFullText(ft)
 	ft.fields = c.ft.fields
-	c.ft = ft
 
-	// Return no error
+	return ft, nil
+}
+
+// reinsertFields is a method of the Cache struct that inserts the full-text fields of an entry into a new index.
+// The fields are already plain strings by now, so the stored field names are used to find them.
+// This function is not thread-safe, and should only be called from an exported function.
+//
+// Parameters:
+//   - ts (*TempStorage): The temp storage to insert the words into.
+//   - ft (*FullText): The new full-text index.
+//   - key (string): The key of the entry.
+//
+// Returns:
+//   - error: An error if a storage limit is reached.
+func (c *Cache) reinsertFields(ts *TempStorage, ft *FullText, key string) error {
+	for _, field := range c.ft.fields[key] {
+		value, ok := c.data[key][field].(string)
+		if !ok {
+			continue
+		}
+
+		if err := ts.insert(ft, key, value); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 
@@ -203,8 +247,10 @@ func (ft *FullText) copyStorage() map[string]any {
 		if indices, ok := data.([]int); ok {
 			data = slices.Clone(indices)
 		}
+
 		storage[word] = data
 	}
+
 	return storage
 }
 
@@ -222,7 +268,7 @@ func (c *Cache) FTStorage() (map[string]any, error) {
 
 	// Check if the ft is initialized
 	if c.ft == nil {
-		return nil, errors.New("full text is not initialized")
+		return nil, errStorageNotInitialized
 	}
 
 	// Return a copy of the storage map
@@ -243,7 +289,7 @@ func (c *Cache) FTStorageSize() (int, error) {
 
 	// Check if the ft is initialized
 	if c.ft == nil {
-		return -1, errors.New("full text not initialized")
+		return -1, errLimitsNotInitialized
 	}
 
 	// Return the size of the storage map
@@ -264,7 +310,7 @@ func (c *Cache) FTStorageLength() (int, error) {
 
 	// Check if the ft is initialized
 	if c.ft == nil {
-		return -1, errors.New("full text not initialized")
+		return -1, errLimitsNotInitialized
 	}
 
 	// Return the size of the storage map

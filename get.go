@@ -12,6 +12,7 @@ package hermes
 func (c *Cache) Get(key string) map[string]any {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()
+
 	return c.get(key)
 }
 

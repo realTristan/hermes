@@ -8,6 +8,7 @@ package hermes
 func (c *Cache) Keys() []string {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()
+
 	return c.keys()
 }
 
@@ -21,5 +22,6 @@ func (c *Cache) keys() []string {
 	for key := range c.data {
 		keys = append(keys, key)
 	}
+
 	return keys
 }

@@ -9,6 +9,7 @@ package hermes
 func (c *Cache) Values() []map[string]any {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()
+
 	return c.values()
 }
 
@@ -22,5 +23,6 @@ func (c *Cache) values() []map[string]any {
 	for _, value := range c.data {
 		values = append(values, value)
 	}
+
 	return values
 }

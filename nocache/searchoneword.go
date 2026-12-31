@@ -1,8 +1,7 @@
 package nocache
 
 import (
-	"errors"
-
+	"github.com/realTristan/hermes/internal/ftindex"
 	utils "github.com/realTristan/hermes/utils"
 )
 
@@ -23,18 +22,14 @@ func (ft *FullText) SearchOneWord(sp SearchParams) ([]map[string]any, error) {
 	// Lowercase the query, and remove any extra whitespace
 	sp.Query = utils.NormalizeQuery(sp.Query)
 
-	switch {
-	case len(sp.Query) == 0:
-		return []map[string]any{}, errors.New("invalid query")
-	case sp.Limit < 1:
-		return []map[string]any{}, errors.New("invalid limit")
+	if err := validateSearch(sp.Query, sp.Limit); err != nil {
+		return []map[string]any{}, err
 	}
 
 	// Lock the mutex
 	ft.mutex.RLock()
 	defer ft.mutex.RUnlock()
 
-	// Search the data
 	return ft.searchOneWord(sp), nil
 }
 
@@ -51,70 +46,26 @@ func (ft *FullText) SearchOneWord(sp SearchParams) ([]map[string]any, error) {
 //
 // Note: The search is case-insensitive.
 func (ft *FullText) searchOneWord(sp SearchParams) []map[string]any {
-	// Define the result variable
-	var result []map[string]any = []map[string]any{}
-
-	// If the user wants a strict search, just return the result
-	// straight from the cache
 	if sp.Strict {
-		return ft.searchOneWordStrict(result, sp)
+		return ft.entries(ftindex.SearchExact(ft.storage, sp.Query, sp.Limit))
 	}
 
-	// true for already checked
-	var alreadyAdded map[int]struct{} = map[int]struct{}{}
-
-	// Loop through the cache keys
-	for i := 0; i < len(ft.words); i++ {
-		switch {
-		case len(result) >= sp.Limit:
-			return result
-		case !utils.Contains(ft.words[i], sp.Query):
-			continue
-		}
-
-		// Loop through the cache indices
-		if v, ok := ft.storage[ft.words[i]].(int); ok {
-			if _, ok := alreadyAdded[v]; ok {
-				continue
-			}
-			result = append(result, ft.data[v])
-			alreadyAdded[v] = struct{}{}
-			continue
-		}
-
-		var indices []int = ft.storage[ft.words[i]].([]int)
-		for j := 0; j < len(indices) && len(result) < sp.Limit; j++ {
-			if _, ok := alreadyAdded[indices[j]]; ok {
-				continue
-			}
-			result = append(result, ft.data[indices[j]])
-			alreadyAdded[indices[j]] = struct{}{}
-		}
-	}
-
-	// Return the result
-	return result
+	return ft.entries(ftindex.SearchContaining(ft.storage, ft.words, sp.Query, sp.Limit))
 }
 
-// searchOneWordStrict is a method of the FullText struct that searches for a single word in the full-text cache and returns the results.
+// entries is a method of the FullText struct that returns the entries for a slice of indices.
 //
 // Parameters:
-//   - result: A slice of map[string]any representing the current search results.
-//   - query: A string representing the word to search for.
-//   - limit: An integer representing the maximum number of results to return.
+//   - indices ([]int): The indices of the entries.
 //
 // Returns:
-//   - A slice of map[string]any representing the search results.
-func (ft *FullText) searchOneWordStrict(result []map[string]any, sp SearchParams) []map[string]any {
-	switch v := ft.storage[sp.Query].(type) {
-	case int:
-		result = append(result, ft.data[v])
-	case []int:
-		for i := 0; i < len(v) && i < sp.Limit; i++ {
-			result = append(result, ft.data[v[i]])
-		}
+//   - []map[string]any: The entries, in the same order as the indices.
+func (ft *FullText) entries(indices []int) []map[string]any {
+	var result []map[string]any = make([]map[string]any, len(indices))
+
+	for i, index := range indices {
+		result[i] = ft.data[index]
 	}
 
-	// Return the result
 	return result
 }

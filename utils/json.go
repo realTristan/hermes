@@ -16,10 +16,14 @@ func ReadJson[T any](file string) (T, error) {
 	var v T
 
 	// Read the json data
-	if data, err := os.ReadFile(file); err != nil { //nolint:gosec // the caller chooses the file
-		return *new(T), err
-	} else if err := json.Unmarshal(data, &v); err != nil {
+	data, err := os.ReadFile(file) //nolint:gosec // the caller chooses the file
+	if err != nil {
+		return v, err
+	}
+
+	if err := json.Unmarshal(data, &v); err != nil {
 		return *new(T), err
 	}
+
 	return v, nil
 }

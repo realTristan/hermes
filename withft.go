@@ -1,5 +1,7 @@
 package hermes
 
+import "github.com/realTristan/hermes/internal/ftindex"
+
 // WFT is a struct that represents a value to be set in the cache and in the full-text cache.
 type WFT struct {
 	value string
@@ -35,6 +37,7 @@ func (wft *WFT) Value() string {
 //   - A string representing the full-text value, or an empty string if the value is neither.
 func WFTGetValue(value any) string {
 	v, _ := wftGetValue(value)
+
 	return v
 }
 
@@ -46,7 +49,8 @@ func WFTGetValue(value any) string {
 // Returns:
 //   - A string representing the full-text value, or an empty string if the value is not a map or does not contain the correct keys.
 func WFTGetValueFromMap(value any) string {
-	v, _ := wftGetValueFromMap(value)
+	v, _ := ftindex.ValueFromMap(value)
+
 	return v
 }
 
@@ -56,21 +60,6 @@ func wftGetValue(value any) (string, bool) {
 	if wft, ok := value.(*WFT); ok && wft != nil {
 		return wft.value, true
 	}
-	return wftGetValueFromMap(value)
-}
 
-// wftGetValueFromMap is the same as WFTGetValueFromMap, but it also returns whether the
-// value is a full-text value.
-func wftGetValueFromMap(value any) (string, bool) {
-	v, ok := value.(map[string]any)
-	if !ok || len(v) != 2 {
-		return "", false
-	}
-
-	// Verify that the map has the correct keys
-	if ft, ok := v["$hermes.full_text"].(bool); !ok || !ft {
-		return "", false
-	}
-	ftv, ok := v["$hermes.value"].(string)
-	return ftv, ok
+	return ftindex.ValueFromMap(value)
 }

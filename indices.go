@@ -8,6 +8,7 @@ package hermes
 func (c *Cache) FTSequenceIndices() {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
+
 	if c.ft != nil {
 		c.ft.sequenceIndices()
 	}
@@ -29,24 +30,36 @@ func (ft *FullText) sequenceIndices() {
 	// order keeps the slices in the storage sorted.
 	for i, index := range ft.sortedIndices() {
 		var key string = ft.indices[index]
+
 		newIndices[index] = i
 		indices[i] = key
 		ft.keys[key] = i
 	}
 
-	// Replace the indices in the storage
+	// Update the ft storage, indices, and index
+	ft.replaceIndices(newIndices)
+	ft.indices = indices
+	ft.index = len(indices)
+}
+
+// replaceIndices is a method of the FullText struct that replaces every index in the storage.
+// This function is not thread-safe, and should only be called from an exported function.
+//
+// Parameters:
+//   - newIndices: A map of the current indices to the new ones.
+//
+// Returns:
+//   - None
+func (ft *FullText) replaceIndices(newIndices map[int]int) {
 	for word, data := range ft.storage {
 		switch v := data.(type) {
 		case int:
 			ft.storage[word] = newIndices[v]
+
 		case []int:
-			for i := range v {
-				v[i] = newIndices[v[i]]
+			for i, index := range v {
+				v[i] = newIndices[index]
 			}
 		}
 	}
-
-	// Update the ft indices and index
-	ft.indices = indices
-	ft.index = len(indices)
 }

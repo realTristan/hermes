@@ -17,6 +17,7 @@ import (
 func (c *Cache) Set(key string, value map[string]any) error {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
+
 	return c.set(key, value)
 }
 
@@ -63,13 +64,16 @@ func (c *Cache) set(key string, value map[string]any) error {
 // Returns:
 //   - An error if the full-text storage limit or byte-size limit is reached. Otherwise, nil.
 func (c *Cache) ftSet(key string, value map[string]any) error {
-	var ts *TempStorage = NewTempStorage(c.ft)
-	var err error = c.ft.insertFields(ts, key, value)
+	var (
+		ts  *TempStorage = NewTempStorage(c.ft)
+		err error        = c.ft.insertFields(ts, key, value)
+	)
 	ts.updateFullText(c.ft)
 
 	// If there was an error, remove the words that were already inserted
 	if err != nil {
 		c.ft.delete(key)
 	}
+
 	return err
 }

@@ -1,7 +1,6 @@
 package hermes
 
 import (
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -38,7 +37,7 @@ func (c *Cache) FTInit(maxSize int, maxBytes int, minWordLength int) error {
 
 	// Verify that the ft has already been initialized
 	if c.ft != nil {
-		return errors.New("full-text already initialized")
+		return errAlreadyInitialized
 	}
 
 	// Initialize the FT
@@ -89,7 +88,7 @@ func (c *Cache) FTInitWithMap(data map[string]map[string]any, maxSize int, maxBy
 
 	// Verify that the cache is already initialized
 	if c.ft != nil {
-		return errors.New("full-text cache already initialized")
+		return errCacheAlreadyInitialized
 	}
 
 	// Initialize the FT cache
@@ -111,13 +110,9 @@ func (c *Cache) ftInitWithMap(data map[string]map[string]any, maxSize int, maxBy
 	var ft *FullText = newFullText(maxSize, maxBytes, minWordLength)
 
 	// Merge the provided data with the data that's already in the cache
-	var merged map[string]map[string]any = make(map[string]map[string]any, len(c.data)+len(data))
-	maps.Copy(merged, data)
-	for k, v := range c.data {
-		if _, ok := data[k]; ok {
-			return fmt.Errorf("key %s already exists in cache", k)
-		}
-		merged[k] = v
+	merged, err := c.mergeData(data)
+	if err != nil {
+		return err
 	}
 
 	// Insert the data into the ft storage
@@ -131,6 +126,30 @@ func (c *Cache) ftInitWithMap(data map[string]map[string]any, maxSize int, maxBy
 
 	// Return no error
 	return nil
+}
+
+// mergeData is a method of the Cache struct that returns a new map with the provided data and the data that's already in the cache.
+// This method is not thread-safe, and should only be called from an exported function.
+//
+// Parameters:
+// - data: the data to add to the data in the cache.
+//
+// Returns:
+// - map[string]map[string]any: The merged data.
+// - error: If a key is already in the cache.
+func (c *Cache) mergeData(data map[string]map[string]any) (map[string]map[string]any, error) {
+	var merged map[string]map[string]any = make(map[string]map[string]any, len(c.data)+len(data))
+	maps.Copy(merged, data)
+
+	for key, value := range c.data {
+		if _, ok := data[key]; ok {
+			return nil, fmt.Errorf("key %s already exists in cache", key)
+		}
+
+		merged[key] = value
+	}
+
+	return merged, nil
 }
 
 // Initialize the full-text for the cache with a JSON file.
@@ -150,7 +169,7 @@ func (c *Cache) FTInitWithJson(file string, maxSize int, maxBytes int, minWordLe
 
 	// Verify that the ft cache is initialized
 	if c.ft != nil {
-		return errors.New("full-text cache already initialized")
+		return errCacheAlreadyInitialized
 	}
 
 	// Initialize the FT
@@ -168,11 +187,12 @@ func (c *Cache) FTInitWithJson(file string, maxSize int, maxBytes int, minWordLe
 // Returns:
 // - error: Json file read error, or init with map error.
 func (c *Cache) ftInitWithJson(file string, maxSize int, maxBytes int, minWordLength int) error {
-	if data, err := utils.ReadJson[map[string]map[string]any](file); err != nil {
+	data, err := utils.ReadJson[map[string]map[string]any](file)
+	if err != nil {
 		return err
-	} else {
-		return c.ftInitWithMap(data, maxSize, maxBytes, minWordLength)
 	}
+
+	return c.ftInitWithMap(data, maxSize, maxBytes, minWordLength)
 }
 
 // insert is a method of the FullText struct that indexes all of the provided data.
@@ -195,6 +215,7 @@ func (ft *FullText) insert(data map[string]map[string]any) error {
 		if err := ft.insertFields(ts, key, value); err != nil {
 			return err
 		}
+
 		data[key] = value
 	}
 
@@ -221,6 +242,7 @@ func (ft *FullText) insertFields(ts *TempStorage, key string, value map[string]a
 		if !ok {
 			continue
 		}
+
 		value[field] = ftv
 		ft.fields[key] = append(ft.fields[key], field)
 
@@ -229,5 +251,6 @@ func (ft *FullText) insertFields(ts *TempStorage, key string, value map[string]a
 			return err
 		}
 	}
+
 	return nil
 }

@@ -3,6 +3,7 @@ package hermes
 import (
 	"fmt"
 
+	"github.com/realTristan/hermes/internal/ftindex"
 	utils "github.com/realTristan/hermes/utils"
 )
 
@@ -16,7 +17,7 @@ type TempStorage struct {
 	keys    map[string]int
 	index   int
 
-	// The byte size of the data when it was last measured (-1 if it wasn't yet),
+	// The byte size of the data when it was last measured (sizeNotMeasured if it wasn't yet),
 	// and the most that it could have grown by since then.
 	size   int
 	growth int
@@ -25,6 +26,9 @@ type TempStorage struct {
 // maxWordOverhead is an upper bound for the number of bytes, excluding the word itself,
 // that indexing one word adds to the encoded size of the storage.
 const maxWordOverhead int = 128
+
+// sizeNotMeasured is the size of a storage that hasn't been measured yet.
+const sizeNotMeasured int = -1
 
 // NewTempStorage is a function that creates a new TempStorage object for a given FullText object.
 // Parameters:
@@ -39,7 +43,7 @@ func NewTempStorage(ft *FullText) *TempStorage {
 		indices: ft.indices,
 		keys:    ft.keys,
 		index:   ft.index,
-		size:    -1,
+		size:    sizeNotMeasured,
 	}
 }
 
@@ -72,7 +76,13 @@ func (ts *TempStorage) checkMaxBytes(ft *FullText, word string) error {
 
 	// Skip measuring if there's enough room left
 	ts.growth += len(word) + maxWordOverhead
-	if ts.size >= 0 && ts.size+ts.growth <= ft.maxBytes {
+
+	var (
+		isMeasured bool = ts.size != sizeNotMeasured
+		hasRoom    bool = ts.size+ts.growth <= ft.maxBytes
+	)
+
+	if isMeasured && hasRoom {
 		return nil
 	}
 
@@ -81,10 +91,28 @@ func (ts *TempStorage) checkMaxBytes(ft *FullText, word string) error {
 	if err != nil {
 		return err
 	}
-	ts.size, ts.growth = size, 0
+
+	ts.size = size
+	ts.growth = 0
+
 	if size > ft.maxBytes {
 		return fmt.Errorf("full-text byte-size limit reached (%d/%d bytes). load cancelled", size, ft.maxBytes)
 	}
+
+	return nil
+}
+
+// checkMaxSize is a method of the TempStorage struct that checks if there's room for another word.
+// Parameters:
+//   - ft (*FullText): A pointer to the FullText object to check the storage limit against.
+//
+// Returns:
+//   - (error): An error if the storage limit has been reached, nil otherwise.
+func (ts *TempStorage) checkMaxSize(ft *FullText) error {
+	if ft.maxSize > 0 && len(ts.data) >= ft.maxSize {
+		return fmt.Errorf("full-text storage limit reached (%d/%d keys). load cancelled", len(ts.data), ft.maxSize)
+	}
+
 	return nil
 }
 
@@ -97,27 +125,23 @@ func (ts *TempStorage) checkMaxBytes(ft *FullText, word string) error {
 // Returns:
 //   - (error): An error if a storage limit has been reached, nil otherwise.
 func (ts *TempStorage) update(ft *FullText, word string, cacheKey string) error {
-	var index int = ts.keys[cacheKey]
-	switch v := ts.data[word].(type) {
-	case nil:
-		if ft.maxSize > 0 && len(ts.data) >= ft.maxSize {
-			return fmt.Errorf("full-text storage limit reached (%d/%d keys). load cancelled", len(ts.data), ft.maxSize)
+	current, exists := ts.data[word]
+	if !exists {
+		if err := ts.checkMaxSize(ft); err != nil {
+			return err
 		}
-		ts.data[word] = index
+
 		ts.words = append(ts.words, word)
-	case int:
-		if v == index {
-			return nil
-		}
-		ts.data[word] = []int{v, index}
-	case []int:
-		// The key being inserted always has the highest index,
-		// so if it's already in the slice then it's the last value
-		if v[len(v)-1] == index {
-			return nil
-		}
-		ts.data[word] = append(v, index)
 	}
+
+	// The key being inserted always has the highest index
+	updated, changed := ftindex.AddIndex(current, ts.keys[cacheKey])
+	if !changed {
+		return nil
+	}
+
+	ts.data[word] = updated
+
 	return ts.checkMaxBytes(ft, word)
 }
 
@@ -128,11 +152,13 @@ func (ts *TempStorage) update(ft *FullText, word string, cacheKey string) error 
 // Returns:
 //   - None.
 func (ts *TempStorage) updateKeys(cacheKey string) {
-	if _, ok := ts.keys[cacheKey]; !ok {
-		ts.index++
-		ts.indices[ts.index] = cacheKey
-		ts.keys[cacheKey] = ts.index
+	if _, ok := ts.keys[cacheKey]; ok {
+		return
 	}
+
+	ts.index++
+	ts.indices[ts.index] = cacheKey
+	ts.keys[cacheKey] = ts.index
 }
 
 // insert is a method of the TempStorage struct that inserts the words of a value into the temp storage.

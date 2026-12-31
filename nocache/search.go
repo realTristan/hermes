@@ -1,9 +1,9 @@
 package nocache
 
 import (
-	"errors"
 	"strings"
 
+	"github.com/realTristan/hermes/internal/ftindex"
 	utils "github.com/realTristan/hermes/utils"
 )
 
@@ -25,18 +25,14 @@ func (ft *FullText) Search(sp SearchParams) ([]map[string]any, error) {
 	// Lowercase the query, and remove any extra whitespace
 	sp.Query = utils.NormalizeQuery(sp.Query)
 
-	switch {
-	case len(sp.Query) == 0:
-		return []map[string]any{}, errors.New("invalid query")
-	case sp.Limit < 1:
-		return []map[string]any{}, errors.New("invalid limit")
+	if err := validateSearch(sp.Query, sp.Limit); err != nil {
+		return []map[string]any{}, err
 	}
 
 	// Lock the mutex
 	ft.mutex.RLock()
 	defer ft.mutex.RUnlock()
 
-	// Perform the search
 	return ft.search(sp), nil
 }
 
@@ -57,25 +53,23 @@ func (ft *FullText) search(sp SearchParams) []map[string]any {
 
 	// Check which of the entries contain the query
 	var result []map[string]any = []map[string]any{}
-	for _, index := range ft.candidates(words) {
+
+	for _, i := range ft.candidates(words) {
 		if len(result) >= sp.Limit {
 			break
 		}
-		var item map[string]any = ft.data[index]
-		for _, value := range item {
-			if v, ok := value.(string); ok && utils.ContainsPhrase(v, sp.Query) {
-				result = append(result, item)
-				break
-			}
+
+		var item map[string]any = ft.data[i]
+		if ftindex.HasPhrase(item, sp.Query) {
+			result = append(result, item)
 		}
 	}
 
-	// Return the result
 	return result
 }
 
 // candidates is a method of the FullText struct that returns the indices of the entries that could contain a query.
-// It uses the query word with the least amount of entries.
+// If the storage can't be used to find them, then it returns all of the entries.
 //
 // Parameters:
 //   - words ([]string): The query, split into at least two words.
@@ -83,40 +77,21 @@ func (ft *FullText) search(sp SearchParams) []map[string]any {
 // Returns:
 //   - []int: The indices, in ascending order. This slice must not be modified.
 func (ft *FullText) candidates(words []string) []int {
-	var (
-		smallest []int
-		found    bool
-	)
-
-	// Don't include the last word from the query, because it might not be a full word
-	for i, word := range words[:len(words)-1] {
-		for _, w := range utils.Words(word, ft.minWordLength) {
-			var indices []int
-			switch v := ft.storage[w].(type) {
-			case int:
-				indices = []int{v}
-			case []int:
-				indices = v
-			default:
-				if i == 0 {
-					return nil
-				}
-				continue
-			}
-			if !found || len(indices) < len(smallest) {
-				smallest, found = indices, true
-			}
-		}
-	}
-
-	// If none of the words are in the storage, for example because they're
-	// shorter than the min word length, then every entry has to be checked
+	indices, found := ftindex.Candidates(ft.storage, words, ft.minWordLength)
 	if !found {
-		var indices []int = make([]int, len(ft.data))
-		for i := range indices {
-			indices[i] = i
-		}
-		return indices
+		return ft.allIndices()
 	}
-	return smallest
+
+	return indices
+}
+
+// allIndices is a method of the FullText struct that returns the indices of all the entries, in ascending order.
+func (ft *FullText) allIndices() []int {
+	var indices []int = make([]int, len(ft.data))
+
+	for i := range indices {
+		indices[i] = i
+	}
+
+	return indices
 }

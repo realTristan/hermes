@@ -5,6 +5,9 @@ import (
 	"unicode"
 )
 
+// asciiCaseOffset is the difference between a lowercase ASCII letter and its uppercase version.
+const asciiCaseOffset byte = 'a' - 'A'
+
 // IsAlphaNumChar is a function that checks if a given byte is an ASCII letter or digit.
 // Parameters:
 //   - c (byte): The byte to check.
@@ -12,7 +15,13 @@ import (
 // Returns:
 //   - bool: true if the byte is an alphanumeric character, false otherwise.
 func IsAlphaNumChar(c byte) bool {
-	return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+	var (
+		isUpper bool = c >= 'A' && c <= 'Z'
+		isLower bool = c >= 'a' && c <= 'z'
+		isDigit bool = c >= '0' && c <= '9'
+	)
+
+	return isUpper || isLower || isDigit
 }
 
 // isAlphaNumRune is the unicode version of IsAlphaNumChar. Combining marks are
@@ -21,6 +30,7 @@ func isAlphaNumRune(r rune) bool {
 	if r <= unicode.MaxASCII {
 		return IsAlphaNumChar(byte(r)) //nolint:gosec // r is ASCII
 	}
+
 	return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r)
 }
 
@@ -36,6 +46,7 @@ func IsAlphaNum(s string) bool {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -74,6 +85,7 @@ func SplitByAlphaNum(s string) []string {
 //   - []string: The words, in the order that they appear in.
 func Words(s string, minWordLength int) []string {
 	var words []string = []string{}
+
 	for _, field := range strings.Fields(strings.ToLower(s)) {
 		for _, word := range SplitByAlphaNum(TrimNonAlphaNum(field)) {
 			if len(word) >= minWordLength {
@@ -81,6 +93,7 @@ func Words(s string, minWordLength int) []string {
 			}
 		}
 	}
+
 	return words
 }
 
@@ -107,79 +120,111 @@ func ContainsPhrase(value string, query string) bool {
 	}
 
 	// The fast path below only knows how to compare ASCII letters
-	for i := 0; i < len(query); i++ {
-		if query[i] > unicode.MaxASCII {
-			return strings.Contains(NormalizeQuery(value), query)
-		}
+	if !isASCII(query) {
+		return strings.Contains(NormalizeQuery(value), query)
 	}
 
-	// Try to match the query at every position where its first letter is found
 	var (
 		lower byte = query[0]
-		upper byte = lower
+		upper byte = toUpperASCII(lower)
 	)
-	if lower >= 'a' && lower <= 'z' {
-		upper -= 'a' - 'A'
+
+	if hasPhraseStartingWith(value, query, lower) {
+		return true
 	}
-	var nextLower, nextUpper int = indexByteFrom(value, lower, 0), len(value)
-	if upper != lower {
-		nextUpper = indexByteFrom(value, upper, 0)
-	}
-	for {
-		var i int = min(nextLower, nextUpper)
-		if i == len(value) {
-			return false
-		} else if hasPhrasePrefix(value[i:], query) {
-			return true
-		} else if i == nextLower {
-			nextLower = indexByteFrom(value, lower, i+1)
-		} else {
-			nextUpper = indexByteFrom(value, upper, i+1)
-		}
-	}
+
+	// Characters that aren't letters only have to be searched for once
+	return upper != lower && hasPhraseStartingWith(value, query, upper)
 }
 
-// indexByteFrom returns the index of the first c in s, starting from the provided
-// index. It returns the length of s if there is none.
-func indexByteFrom(s string, c byte, from int) int {
-	if i := strings.IndexByte(s[from:], c); i >= 0 {
-		return from + i
+// hasPhraseStartingWith tries to match a normalized ASCII query at every position of a value where
+// the first letter is found. The rest of the query is matched without looking at the case.
+func hasPhraseStartingWith(value string, query string, firstLetter byte) bool {
+	for {
+		var i int = strings.IndexByte(value, firstLetter)
+		if i < 0 {
+			return false
+		}
+
+		if hasPhrasePrefix(value[i:], query) {
+			return true
+		}
+
+		value = value[i+1:]
 	}
-	return len(s)
 }
 
 // hasPhrasePrefix checks if a value starts with a normalized ASCII query, ignoring case
 // and extra whitespace.
 func hasPhrasePrefix(value string, query string) bool {
-	var i int = 0
-	for j := 0; j < len(query); j++ {
-		if i >= len(value) {
+	var position int = 0
+
+	for i := 0; i < len(query); i++ {
+		if position >= len(value) || !matchesQueryChar(value[position], query[i]) {
 			return false
 		}
-		var c byte = value[i]
-		i++
-		switch {
-		case query[j] == ' ':
-			if !isASCIISpace(c) {
-				return false
-			}
-			for i < len(value) && isASCIISpace(value[i]) {
-				i++
-			}
-		case c >= 'A' && c <= 'Z':
-			if c+('a'-'A') != query[j] {
-				return false
-			}
-		case c != query[j]:
+
+		position++
+
+		if query[i] == ' ' {
+			position = skipSpaces(value, position)
+		}
+	}
+
+	return true
+}
+
+// matchesQueryChar checks if a byte is the same as one from a normalized ASCII query, ignoring
+// case. A space matches every whitespace character.
+func matchesQueryChar(c byte, queryChar byte) bool {
+	if queryChar == ' ' {
+		return isASCIISpace(c)
+	}
+
+	return toLowerASCII(c) == queryChar
+}
+
+// skipSpaces returns the index of the first byte that isn't whitespace, starting from the provided index.
+func skipSpaces(s string, from int) int {
+	for from < len(s) && isASCIISpace(s[from]) {
+		from++
+	}
+
+	return from
+}
+
+// isASCII checks if a string only contains ASCII characters.
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] > unicode.MaxASCII {
 			return false
 		}
 	}
+
 	return true
 }
 
 // isASCIISpace checks if a byte is an ASCII whitespace character.
 func isASCIISpace(c byte) bool {
 	return c == ' ' || (c >= '\t' && c <= '\r')
+}
+
+// toLowerASCII returns the lowercase version of an ASCII letter. Other characters stay the same.
+func toLowerASCII(c byte) byte {
+	if c >= 'A' && c <= 'Z' {
+		return c + asciiCaseOffset
+	}
+
+	return c
+}
+
+// toUpperASCII returns the uppercase version of an ASCII letter. Other characters stay the same.
+func toUpperASCII(c byte) byte {
+	if c >= 'a' && c <= 'z' {
+		return c - asciiCaseOffset
+	}
+
+	return c
 }
 
 // RemoveDoubleSpaces is a function that removes double spaces from a given string and returns the modified string.
@@ -190,8 +235,9 @@ func isASCIISpace(c byte) bool {
 //   - string: The modified string with double spaces removed.
 func RemoveDoubleSpaces(s string) string {
 	for strings.Contains(s, "  ") {
-		s = strings.Replace(s, "  ", " ", -1)
+		s = strings.ReplaceAll(s, "  ", " ")
 	}
+
 	return s
 }
 

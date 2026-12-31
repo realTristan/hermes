@@ -11,6 +11,7 @@ package hermes
 func (c *Cache) Exists(key string) bool {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()
+
 	return c.exists(key)
 }
 
@@ -24,5 +25,6 @@ func (c *Cache) Exists(key string) bool {
 //   - A boolean value indicating whether the key exists in the cache or not.
 func (c *Cache) exists(key string) bool {
 	_, ok := c.data[key]
+
 	return ok
 }

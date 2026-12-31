@@ -1,8 +1,9 @@
 package hermes
 
 import (
-	"errors"
 	"strings"
+
+	"github.com/realTristan/hermes/internal/ftindex"
 )
 
 // SearchWithKey searches for all records containing the given query in the specified key column with a limit of results to return.
@@ -14,18 +15,12 @@ import (
 //   - []map[string]any: A slice of maps containing the search results
 //   - error: An error if the key, query or limit is invalid
 func (c *Cache) SearchWithKey(sp SearchParams) ([]map[string]any, error) {
-	switch {
-	case len(sp.Key) == 0:
-		return []map[string]any{}, errors.New("invalid key")
-	case len(sp.Query) == 0:
-		return []map[string]any{}, errors.New("invalid query")
-	case sp.Limit < 0:
-		return []map[string]any{}, errors.New("invalid limit")
+	if len(sp.Key) == 0 {
+		return []map[string]any{}, errInvalidKey
 	}
 
-	// If no limit is provided, set it to 10
-	if sp.Limit == 0 {
-		sp.Limit = 10
+	if err := sp.validate(); err != nil {
+		return []map[string]any{}, err
 	}
 
 	// Set the query to lowercase
@@ -35,7 +30,6 @@ func (c *Cache) SearchWithKey(sp SearchParams) ([]map[string]any, error) {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()
 
-	// Search the data
 	return c.searchWithKey(sp), nil
 }
 
@@ -47,21 +41,17 @@ func (c *Cache) SearchWithKey(sp SearchParams) ([]map[string]any, error) {
 // Returns:
 //   - []map[string]any: A slice of maps containing the search results
 func (c *Cache) searchWithKey(sp SearchParams) []map[string]any {
-	// Define variables
 	var result []map[string]any = []map[string]any{}
 
-	// Iterate over the query result
 	for _, item := range c.data {
 		if len(result) >= sp.Limit {
-			return result
+			break
 		}
 
-		// Check if the value contains the query
-		if v, ok := item[sp.Key].(string); ok && strings.Contains(strings.ToLower(v), sp.Query) {
+		if ftindex.ValueContains(item[sp.Key], sp.Query) {
 			result = append(result, item)
 		}
 	}
 
-	// Return the result
 	return result
 }

@@ -8,10 +8,11 @@ package utils
 // Returns:
 //   - bool: true if the value is present in the slice, false otherwise.
 func SliceContains[T comparable](array []T, value T) bool {
-	for i := 0; i < len(array); i++ {
-		if array[i] == value {
+	for _, item := range array {
+		if item == value {
 			return true
 		}
 	}
+
 	return false
 }
