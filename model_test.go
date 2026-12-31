@@ -49,6 +49,11 @@ func modelMatches(text string, query string, strict bool) bool {
 		return hasFullWords(words, first) && strings.Contains(utils.NormalizeQuery(text), query)
 	}
 
+	// The words in the index don't have any punctuation around them
+	if !slices.Equal(utils.Words(query, 0), []string{query}) {
+		return strings.Contains(utils.NormalizeQuery(text), query)
+	}
+
 	return slices.ContainsFunc(words, func(word string) bool {
 		return word == query || (!strict && strings.Contains(word, query))
 	})

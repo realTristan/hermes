@@ -164,14 +164,12 @@ class Cache:
         query: str,
         strict: bool,
         limit: int,
-        schema: dict[str, bool],
     ) -> dict:
         return self._request({
             "function": "ft.search",
             "query": query,
             "strict": strict,
             "limit": limit,
-            "schema": self._encode(schema),
         })
 
     # Search one word in the full text cache

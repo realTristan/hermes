@@ -14,9 +14,10 @@ import (
 // Parameters:
 //   - maxSize: the maximum number of words to store in the full-text index.
 //   - maxBytes: the maximum size, in bytes, of the full-text index.
+//   - minWordLength: the minimum length, in bytes, of the words in the full-text index.
 //
 // Returns:
-//   - error: If the full-text is already initialized.
+//   - error: If the full-text is already initialized, or if a storage limit is reached.
 func (c *Cache) FTInit(maxSize int, maxBytes int, minWordLength int) error {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
@@ -36,9 +37,10 @@ func (c *Cache) FTInit(maxSize int, maxBytes int, minWordLength int) error {
 //   - data: the data to initialize the full-text index with.
 //   - maxSize: the maximum number of words to store in the full-text index.
 //   - maxBytes: the maximum size, in bytes, of the full-text index.
+//   - minWordLength: the minimum length, in bytes, of the words in the full-text index.
 //
 // Returns:
-//   - error: If the full-text is already initialized.
+//   - error: If the full-text is already initialized, if a key is already in the cache, or if a storage limit is reached.
 func (c *Cache) FTInitWithMap(data map[string]map[string]any, maxSize int, maxBytes int, minWordLength int) error {
 	var entries map[string]map[string]any = make(map[string]map[string]any, len(data))
 
@@ -65,9 +67,10 @@ func (c *Cache) FTInitWithMap(data map[string]map[string]any, maxSize int, maxBy
 //   - file: the path to the JSON file to initialize the full-text index with.
 //   - maxSize: the maximum number of words to store in the full-text index.
 //   - maxBytes: the maximum size, in bytes, of the full-text index.
+//   - minWordLength: the minimum length, in bytes, of the words in the full-text index.
 //
 // Returns:
-//   - error: If the full-text is already initialized.
+//   - error: If the full-text is already initialized, if the file can't be read, if a key is already in the cache, or if a storage limit is reached.
 func (c *Cache) FTInitWithJson(file string, maxSize int, maxBytes int, minWordLength int) error {
 	if c.FTIsInitialized() {
 		return errCacheAlreadyInitialized

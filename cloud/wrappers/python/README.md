@@ -4,8 +4,9 @@
 Access the [hermes](https://github.com/realTristan/hermes) cache functions from Python, via websocket. Hermes is an extremely fast full-text search algorithm and caching system written in Go.
 
 # Install
+Run this from the main folder of the repository after cloning it.
 ```
-pip install hermescloud
+pip install ./cloud/wrappers/python
 ```
 This needs Python 3.11 or newer.
 
@@ -23,7 +24,7 @@ cache.ft_init(-1, -1)
 cache.set("user_id", {"name": cache.with_ft("tristan"), "age": 17})
 
 # Search for a value
-print(cache.ft_search("tristan", False, 100, {"name": True}))
+print(cache.ft_search("tristan", False, 100))
 ```
 
 # Good to know
@@ -46,7 +47,7 @@ print(cache.ft_search("tristan", False, 100, {"name": True}))
 | `exists(key)` | cache.exists |
 | `ft_init(maxbytes, maxlength, minwordlength)` | ft.init |
 | `ft_clean()` | ft.clean |
-| `ft_search(query, strict, limit, schema)` | ft.search |
+| `ft_search(query, strict, limit)` | ft.search |
 | `ft_search_one(query, strict, limit)` | ft.search.oneword |
 | `ft_search_values(query, limit, schema)` | ft.search.values |
 | `ft_search_with_key(query, key, limit)` | ft.search.withkey |

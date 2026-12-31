@@ -29,7 +29,7 @@ p {
 
 /* The title of a section */
 .heading {
-  @apply text-4xl md:text-5xl font-black text-slate-800 px-6 md:px-40 tracking-wide leading-tight md:leading-normal text-center text-balance;
+  @apply text-4xl md:text-5xl font-black text-slate-800 px-6 tracking-wide leading-tight md:leading-normal text-center text-balance;
 }
 
 /* The text under the title of a section */
@@ -39,7 +39,7 @@ p {
 
 /* A code example or terminal */
 .example {
-  @apply mx-auto my-10 w-fit max-w-full px-4;
+  @apply mx-auto my-10 w-full max-w-xl px-4;
 }
 
 .button {

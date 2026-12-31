@@ -28,15 +28,6 @@ func TestWords(t *testing.T) {
 	}
 }
 
-func TestIsAlphaNum(t *testing.T) {
-	// U+0141 ends with the same byte as the letter A
-	for value, want := range map[string]bool{"abc123": true, "é": true, "\u0141": true, "a b": false, "\u2041": false} {
-		if got := IsAlphaNum(value); got != want {
-			t.Errorf("IsAlphaNum(%q) = %t, want %t", value, got, want)
-		}
-	}
-}
-
 // TestContainsPhrase compares ContainsPhrase with normalizing the value first.
 func TestContainsPhrase(t *testing.T) {
 	const letters = "aAbB1. \t\né"

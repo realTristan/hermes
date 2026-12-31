@@ -17,7 +17,7 @@ def set_user(cache: Cache) -> None:
 def search_user(cache: Cache) -> None:
     start_time: float = time.time()
 
-    print(cache.ft_search(USER_NAME, False, SEARCH_LIMIT, {"name": True}))
+    print(cache.ft_search(USER_NAME, False, SEARCH_LIMIT))
 
     # Average: 0.0006s
     print(f"Duration: {time.time() - start_time}s")

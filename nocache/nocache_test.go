@@ -30,6 +30,7 @@ func testData() []map[string]any {
 		{"id": 2, "name": ft("Intro to computer design")},
 		{"id": 3, "name": ft("The microcomputer"), "empty": ft("")},
 		{"id": 4, "name": ft("CS135 for a beginner"), "city": "computer town"},
+		{"id": 5, "name": ft("The student's guide, input/output with C++, non-credit")},
 		nil,
 	}
 }
@@ -60,6 +61,13 @@ func TestSearch(t *testing.T) {
 		{"tristan smith", 10, false, []string{}},
 		{"to computer", 10, false, []string{"2"}},
 		{"unknown science", 10, false, []string{}},
+		{"student's", 10, false, []string{"5"}},
+		{"guide,", 10, true, []string{"5"}},
+		{"input/out", 10, false, []string{"5"}},
+		{"non-", 10, false, []string{"5"}},
+		{"-credit", 10, false, []string{"5"}},
+		{"uide,", 10, false, []string{"5"}},
+		{"c++", 10, false, []string{"5"}},
 	} {
 		res, err := index.Search(hermes.SearchParams{Query: test.query, Limit: test.limit, Strict: test.strict})
 		if got := ids(res); err != nil || !reflect.DeepEqual(got, test.want) {

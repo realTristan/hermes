@@ -40,8 +40,9 @@ func (sp SearchParams) withDefaults() ftindex.SearchParams {
 //   - []map[string]any: A slice of maps containing the search results.
 //   - error: An error if the query or limit is invalid, or if the full-text is not initialized.
 //
-// If the query has more than one word, then the results are the entries that have a value containing the entire query.
-// The first word of the query has to be a full word. The strict parameter only applies to queries with a single word.
+// If the query has more than one word, or punctuation like in "student's", then the results are the entries that have a value
+// containing the entire query. If there's more than one word, then the first one has to be a full word. The strict parameter
+// only applies to queries with a single word and no punctuation.
 //
 // The returned maps are the ones stored in the cache. They must not be modified.
 func (c *Cache) Search(sp SearchParams) ([]map[string]any, error) {

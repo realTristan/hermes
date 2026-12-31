@@ -1,6 +1,7 @@
 package ws
 
 import (
+	"net"
 	"net/url"
 	"slices"
 	"strings"
@@ -27,7 +28,8 @@ type Config struct {
 
 	// The websites that can connect using a browser, for example "https://example.com".
 	// Use "*" to allow all of them. If this is empty, then only websites
-	// that are on the same host as the server can connect.
+	// that are on the same host as the server can connect. For connections to
+	// a loopback address, that host also has to be localhost or a loopback address.
 	// Clients that don't send an Origin header can always connect.
 	AllowedOrigins []string
 }
@@ -44,7 +46,7 @@ func (config *Config) isAllowedOrigin(c *fiber.Ctx) bool {
 		return config.isInAllowedOrigins(origin)
 	}
 
-	return isSameHost(origin, string(c.Context().Host()))
+	return isSameHost(origin, string(c.Context().Host()), c.Context().LocalIP().IsLoopback())
 }
 
 // isInAllowedOrigins checks if a website is in the list of allowed origins.
@@ -54,12 +56,22 @@ func (config *Config) isInAllowedOrigins(origin string) bool {
 	})
 }
 
-// isSameHost checks if a website is on the same host as the server.
-func isSameHost(origin string, host string) bool {
+// isSameHost checks if a website is on the same host as the server. A website can point its own domain
+// to a loopback address, so only the local hosts are the same for a connection to one.
+func isSameHost(origin string, host string, isLoopback bool) bool {
 	u, err := url.Parse(origin)
 	if err != nil || len(u.Host) == 0 {
 		return false
 	}
 
+	if isLoopback && !isLocalHost(u.Hostname()) {
+		return false
+	}
+
 	return strings.EqualFold(u.Host, host)
+}
+
+// isLocalHost checks if a hostname always belongs to the computer that is using it.
+func isLocalHost(hostname string) bool {
+	return strings.EqualFold(hostname, "localhost") || net.ParseIP(hostname).IsLoopback()
 }

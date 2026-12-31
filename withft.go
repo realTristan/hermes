@@ -18,11 +18,6 @@ func (c *Cache) WithFT(value string) *WFT {
 	return &WFT{value}
 }
 
-// Set changes the value of the WFT struct. It doesn't affect values that are already in the cache.
-func (wft *WFT) Set(value string) {
-	wft.value = value
-}
-
 // Value returns the value of the WFT struct.
 func (wft *WFT) Value() string {
 	return wft.value

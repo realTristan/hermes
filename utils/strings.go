@@ -42,22 +42,6 @@ func isAlphaNumRune(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r)
 }
 
-// IsAlphaNum is a function that checks if a given string consists entirely of alphanumeric characters.
-// Parameters:
-//   - s (string): The string to check.
-//
-// Returns:
-//   - bool: true if the string consists entirely of alphanumeric characters, false otherwise.
-func IsAlphaNum(s string) bool {
-	for _, r := range s {
-		if !isAlphaNumRune(r) {
-			return false
-		}
-	}
-
-	return true
-}
-
 // TrimNonAlphaNum is a function that removes non-alphanumeric characters from the beginning and end of a given string.
 // Parameters:
 //   - s (string): The string to trim.

@@ -14,11 +14,7 @@ go get github.com/realTristan/hermes
 Access the hermes cache functions via websocket.
 
 ### Python
-```
-pip install hermescloud
-```
-
-To install the wrapper from this repository, run this after cloning it.
+Run this after cloning the repository.
 ```
 pip install ./cloud/wrappers/python
 ```
@@ -59,7 +55,7 @@ The website is in its own folder, and needs [Node.js](https://nodejs.org). Its R
 The websocket and HTTP servers don't have any authentication. Anyone who can connect to them can read, change and delete everything in the cache, so don't expose them to the internet without putting your own authentication in front of them.
 
 - The server only listens on 127.0.0.1, so other computers can't connect. Use `-host 0.0.0.0` to let them. The docker image does this, but docker-compose only publishes the port on 127.0.0.1.
-- Websites can only connect to the websocket if they're on the same host as the server, because browsers would otherwise let any website connect to a server on your computer. To allow others, use `socket.SetRouterWithConfig` with `AllowedOrigins`. This is also needed if a proxy changes the Host header. Clients that aren't browsers aren't affected.
+- Websites can only connect to the websocket if they're on the same host as the server, because browsers would otherwise let any website connect to a server on your computer. If the connection is to a loopback address like 127.0.0.1, then the website also has to be on `localhost` or a loopback address, because any website can point its domain there. The server can't check that in docker, or if you connect using another address. To allow others, use `socket.SetRouterWithConfig` with `AllowedOrigins`. This is also needed if a proxy on the same computer is in front of the server, or if one changes the Host header. Clients that aren't browsers aren't affected.
 - A websocket message can be up to 32MB. Use `MaxMessageSize` to change this. For the HTTP API, use the `BodyLimit` and `ReadBufferSize` settings from fiber. It reads the values from the url, so they have to fit in `ReadBufferSize`, which is 4KB by default.
 - The server closes connections that take over 10 seconds to send their request, or 30 seconds to receive a websocket response. If you use your own fiber app, set its `ReadTimeout`.
 - The HTTP API doesn't check which website a request comes from. If you use it, add fiber's CSRF or your own authentication middleware before calling `api.SetRoutes`.
@@ -69,12 +65,12 @@ Hermes is an extremely fast full-text search and caching framework written in Go
 - **With-Cache** stores keys and values that you can set, get and delete at any time.
 - **NoCache** loads an array or a JSON file once, and only searches it.
 
-A search takes between 1µs and 300µs with either one.
+With the dataset from the benchmarks below, searching for a word takes a few µs with either one. Phrases take longer. `SearchValues`, `SearchWithKey` and words with punctuation like `student's` check every value, so they take milliseconds.
 
 # Example of NoCache
 If you want to use only the full-text-search features, then import `hermes/nocache`, and load the data from a .json file or an array of maps. NoCache loads faster and uses less memory than the With-Cache algorithm, but you can't update the data.
 
-A query with one word returns the entries that have a word containing it, or that exact word if Strict is true. A query with more than one word returns the entries that have a value containing the entire query, where the first word has to be a full word. The maps that are returned are the ones that Hermes stores, so don't modify them. This is the same for both algorithms.
+A query with one word returns the entries that have a word containing it, or that exact word if Strict is true. A query with more than one word, or with punctuation like in `student's`, returns the entries that have a value containing the entire query. If there's more than one word, then the first one has to be a full word. The maps that are returned are the ones that Hermes stores, so don't modify them. This is the same for both algorithms.
 
 ## Code
 ```go
