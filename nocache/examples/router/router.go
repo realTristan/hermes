@@ -10,6 +10,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -22,14 +23,17 @@ var ft *hermes.FullText
 
 // Main function
 func main() {
-	ft, _ = hermes.InitWithJson("../../../testing/data/data_array.json", 3)
+	var err error
+	if ft, err = hermes.InitWithJson("../../../testing/data/data_array.json", 3); err != nil {
+		log.Fatal(err)
+	}
 
 	// Print host
 	fmt.Println(" >> Listening on: http://localhost:8000/")
 
 	// Listen and serve on port 8000
 	http.HandleFunc("/courses", Handler)
-	http.ListenAndServe(":8000", nil)
+	log.Fatal(http.ListenAndServe(":8000", nil))
 }
 
 // Handle the incoming http request

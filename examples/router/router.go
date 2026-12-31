@@ -10,6 +10,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -23,14 +24,16 @@ var cache *hermes.Cache
 // Main function
 func main() {
 	cache = hermes.InitCache()
-	cache.FTInitWithJson("../../testing/data/data_hash.json", -1, -1, 3)
+	if err := cache.FTInitWithJson("../../testing/data/data_hash.json", -1, -1, 3); err != nil {
+		log.Fatal(err)
+	}
 
 	// Print host
 	fmt.Println(" >> Listening on: http://localhost:8000/")
 
 	// Listen and serve on port 8000
 	http.HandleFunc("/courses", Handler)
-	http.ListenAndServe(":8000", nil)
+	log.Fatal(http.ListenAndServe(":8000", nil))
 }
 
 // Handle the incoming http request

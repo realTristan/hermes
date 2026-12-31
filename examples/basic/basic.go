@@ -2,13 +2,12 @@
 //
 // Run Command: go run .
 //
-// Host URL: http://localhost:8000/courses?q=computer&limit=100&strict=false
-//
 // ////////////////////////////////////////////////////////////////////////////
 package main
 
 import (
 	"fmt"
+	"log"
 	"time"
 
 	hermes "github.com/realTristan/hermes"
@@ -19,7 +18,9 @@ var cache *hermes.Cache = hermes.InitCache()
 
 func main() {
 	// Initialize the full-text cache
-	cache.FTInitWithJson("../../testing/data/data_hash.json", -1, -1, 3)
+	if err := cache.FTInitWithJson("../../testing/data/data_hash.json", -1, -1, 3); err != nil {
+		log.Fatal(err)
+	}
 
 	// Search for a word in the cache
 	var startTime time.Time = time.Now()

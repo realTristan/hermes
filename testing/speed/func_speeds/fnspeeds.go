@@ -31,7 +31,7 @@ func main() {
 	var data2 = map[string]any{
 		"name": map[string]any{
 			"$hermes.full_text": true,
-			"value":             "tristan2",
+			"$hermes.value":     "tristan2",
 		},
 		"age": 17,
 	}

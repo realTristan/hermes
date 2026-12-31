@@ -55,7 +55,7 @@ func BasicSearch() {
 // hermes Search
 func hermesSearch() {
 	// Initialize the cache
-	var cache, err = hermes.InitWithJson("../../../data/data_array.json", 3)
+	var cache, err = hermes.InitWithJson("../../data/data_array.json", 3)
 	if err != nil {
 		panic(err)
 	}
