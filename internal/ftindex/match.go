@@ -116,9 +116,12 @@ func (x *Index) searchPhrase(store Store, ids []uint32, sp SearchParams) []map[s
 }
 
 // firstWordIDs returns the ids of the entries that contain the first word of a query. The other
-// words don't have to be checked, because in a phrase they always start and end at a full word.
+// words don't have to be checked, because in a phrase they always start and end at a full word. There
+// are no ids if the query starts with something that isn't a word, like a dash.
 func (x *Index) firstWordIDs(query string) []uint32 {
-	var words []string = utils.Words(query, 0)
+	first, _, _ := strings.Cut(query, " ")
+
+	var words []string = utils.Words(first, 0)
 	if len(words) == 0 {
 		return nil
 	}

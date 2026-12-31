@@ -207,6 +207,7 @@ func TestDeleteReleasesMemory(t *testing.T) {
 func FuzzSearch(f *testing.F) {
 	f.Add("Intro to Computer Science", "microcomputer science", "computer science", false)
 	f.Add("caf\u00e9\u00a0\u0130stanbul", "art,design", "ART,design", true)
+	f.Add("++ courses", "cour", "++ cour", false)
 	f.Add("a\nb", "\xff", "\xff", false)
 
 	f.Fuzz(func(t *testing.T, first string, second string, query string, strict bool) {
