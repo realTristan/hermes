@@ -61,5 +61,11 @@ print(cache.ft_search("tristan", False, 100, {"name": True}))
 
 `with_ft(value)` creates a value that is added to the full-text index.
 
+# Release a new version
+1. Change `version` in `setup.cfg`, and merge it into master. PyPI never accepts the same version twice.
+2. Open the [release-python workflow](https://github.com/realTristan/hermes/actions/workflows/release-python.yml) on GitHub and press "Run workflow".
+
+This only works after PyPI knows the workflow, which has to be done once. Open the [publishing settings](https://pypi.org/manage/project/hermescloud/settings/publishing/) of the project and add a GitHub publisher with the owner `realTristan`, the repository `hermes`, the workflow `release-python.yml` and the environment `pypi`.
+
 # License
 MIT License, see [LICENSE](https://github.com/realTristan/hermes/blob/master/LICENSE).

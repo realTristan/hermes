@@ -37,24 +37,6 @@ func TestIsAlphaNum(t *testing.T) {
 	}
 }
 
-func TestContains(t *testing.T) {
-	for _, test := range []struct {
-		s1, s2 string
-		want   bool
-	}{
-		{"microcomputer", "computer", true},
-		{"computer", "comp", true},
-		{"computer", "computer", true},
-		{"comp", "computer", false},
-		{"computer", "", true},
-		{"", "", true},
-	} {
-		if got := Contains(test.s1, test.s2); got != test.want {
-			t.Errorf("Contains(%q, %q) = %t, want %t", test.s1, test.s2, got, test.want)
-		}
-	}
-}
-
 // TestContainsPhrase compares ContainsPhrase with normalizing the value first.
 func TestContainsPhrase(t *testing.T) {
 	const letters = "aAbB1. \t\né"

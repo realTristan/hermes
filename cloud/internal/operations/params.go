@@ -64,12 +64,3 @@ func Encoded[T any](p Params, name string, value *T) error {
 
 	return Decode(s, value)
 }
-
-// Store stores the result of a function in a pointer, unless there is an error.
-func Store[T any](to *T, value T, err error) error {
-	if err == nil {
-		*to = value
-	}
-
-	return err
-}

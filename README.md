@@ -1,8 +1,8 @@
 # Hermes ![Stars](https://img.shields.io/github/stars/realTristan/hermes?color=brightgreen) ![Watchers](https://img.shields.io/github/watchers/realTristan/hermes?label=Watchers)
-<img width="1173" alt="Screenshot 2023-06-03 at 1 55 31 PM" src="https://github.com/realTristan/hermes/assets/75189508/f884f643-00af-405d-900d-a636d119cf74">
+![The Hermes website, with an example of the cache](.github/website.webp)
 
 # How to contribute
-Hermes is still in a developmental phase. Helping with test cases, benchmarks, speed, and memory usage are a great way to contribute to the project.
+Hermes is still in development. The best ways to help are adding test cases and benchmarks, or making it faster and lighter on memory.
 
 ## Hermes Go
 Direct access to the hermes cache/nocache functions.
@@ -65,11 +65,14 @@ The websocket and HTTP servers don't have any authentication. Anyone who can con
 - The HTTP API doesn't check which website a request comes from. If you use it, add fiber's CSRF or your own authentication middleware before calling `api.SetRoutes`.
 
 # What is Hermes?
-Hermes is an extremely fast full-text search and caching framework written in Go.
-Hermes has a cache algorithm where you can set, get, store, etc. keys and values into the cache, and a no-cache algorithm that reads data from an array or json file and uses an array to store data. Both of these algorithms provide full-text search query speeds from 1µs to 300µs.
+Hermes is an extremely fast full-text search and caching framework written in Go. There are two versions:
+- **With-Cache** stores keys and values that you can set, get and delete at any time.
+- **NoCache** loads an array or a JSON file once, and only searches it.
+
+A search takes between 1µs and 300µs with either one.
 
 # Example of NoCache
-If you want to use only the full-text-search features, then import hermes/nocache. Load the data using a .json file or array of maps. No Cache loads faster and uses less memory than the With-Cache algorithm, but you can't update the data.
+If you want to use only the full-text-search features, then import `hermes/nocache`, and load the data from a .json file or an array of maps. NoCache loads faster and uses less memory than the With-Cache algorithm, but you can't update the data.
 
 A query with one word returns the entries that have a word containing it, or that exact word if Strict is true. A query with more than one word returns the entries that have a value containing the entire query, where the first word has to be a full word. The maps that are returned are the ones that Hermes stores, so don't modify them. This is the same for both algorithms.
 
@@ -301,7 +304,7 @@ curl 'http://localhost:3000/ft/search?query=tristan&strict=false&limit=100'
 ```
 
 # To-do
-- More Documentation
+- More documentation
 - Wrappers for other languages
 
 # License
