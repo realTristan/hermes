@@ -2,6 +2,7 @@ package handlers
 
 import (
 	hermes "github.com/realTristan/hermes"
+	"github.com/realTristan/hermes/cloud/internal/shared"
 	utils "github.com/realTristan/hermes/cloud/socket/utils"
 )
 
@@ -13,25 +14,15 @@ import (
 // Returns:
 //   - []byte: A JSON-encoded byte slice containing a success message or an error message if the set operation fails.
 func Set(p *utils.Params, c *hermes.Cache) []byte {
-	var (
-		key   string
-		err   error
-		value map[string]any
-	)
-
-	// Get the key from the query
-	if key, err = utils.GetKeyParam(p); err != nil {
-		return utils.Error("invalid key")
+	key, err := utils.GetKeyParam(p)
+	if err != nil {
+		return shared.Error(shared.ErrInvalidKey)
 	}
 
-	// Get the value from the query
+	var value map[string]any
 	if err := utils.GetValueParam(p, &value); err != nil {
-		return utils.Error(err)
+		return shared.Error(err)
 	}
 
-	// Set the value in the cache
-	if err := c.Set(key, value); err != nil {
-		return utils.Error(err)
-	}
-	return utils.Success("null")
+	return shared.Done(c.Set(key, value))
 }

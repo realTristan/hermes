@@ -12,34 +12,55 @@ import (
 	Socket "github.com/realTristan/hermes/cloud/socket"
 )
 
+// Command line usage
+const (
+	serveCommand string = "serve"
+	usageMessage string = "incorrect usage. example: ./hermes serve -p {port} [-host {host}]"
+)
+
+// Connections that don't send their request in time are closed. These
+// don't apply to websockets once they're connected.
+const (
+	readTimeout time.Duration = 10 * time.Second
+	idleTimeout time.Duration = 60 * time.Second
+)
+
 // Main function
 func main() {
 	// Verify that the user is trying to serve the cache
-	if len(os.Args) < 2 || os.Args[1] != "serve" {
-		panic("incorrect usage. example: ./hermes serve -p {port} [-host {host}]")
+	if !isServeCommand(os.Args) {
+		panic(usageMessage)
 	}
 
 	// Get the arg data
-	var args, err = utils.GetArgData(os.Args)
+	args, err := utils.GetArgData(os.Args)
 	if err != nil || args.Port() == nil {
-		panic("incorrect usage. example: ./hermes serve -p {port} [-host {host}]")
+		panic(usageMessage)
 	}
 
-	// Initialize the cache
-	var cache *hermes.Cache = hermes.InitCache()
+	// Initialize the cache and the app
+	var (
+		cache *hermes.Cache = hermes.InitCache()
+		app   *fiber.App    = newApp()
+	)
 
-	// Initialize a new fiber app
-	var app *fiber.App = fiber.New(fiber.Config{
-		Prefork:      false,
-		ServerHeader: "hermes",
-
-		// Close connections that don't send their request. These
-		// don't apply to websockets once they're connected.
-		ReadTimeout: 10 * time.Second,
-		IdleTimeout: 60 * time.Second,
-	})
 	Socket.SetRouter(app, cache)
 
 	// Listen on the host and port
 	log.Fatal(app.Listen(args.Address()))
+}
+
+// Check if the arguments start with the serve command
+func isServeCommand(args []string) bool {
+	return len(args) > 1 && args[1] == serveCommand
+}
+
+// Initialize a new fiber app
+func newApp() *fiber.App {
+	return fiber.New(fiber.Config{
+		Prefork:      false,
+		ServerHeader: "hermes",
+		ReadTimeout:  readTimeout,
+		IdleTimeout:  idleTimeout,
+	})
 }

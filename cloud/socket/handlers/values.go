@@ -1,9 +1,8 @@
 package handlers
 
 import (
-	"encoding/json"
-
 	hermes "github.com/realTristan/hermes"
+	"github.com/realTristan/hermes/cloud/internal/shared"
 	utils "github.com/realTristan/hermes/cloud/socket/utils"
 )
 
@@ -15,9 +14,5 @@ import (
 // Returns:
 //   - []byte: A JSON-encoded byte slice containing all values from the cache or an error message if the retrieval fails.
 func Values(_ *utils.Params, c *hermes.Cache) []byte {
-	if values, err := json.Marshal(c.Values()); err != nil {
-		return utils.Error(err)
-	} else {
-		return values
-	}
+	return shared.JSON(c.Values(), nil)
 }

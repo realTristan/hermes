@@ -36,6 +36,7 @@ func TestAddress(t *testing.T) {
 			t.Errorf("GetArgData(%q) = %v, %v, want %v", test.args, data.Address(), err, test.want)
 		}
 	}
+
 	if _, err := GetArgData([]string{"hermes", "serve", "-host"}); err == nil {
 		t.Error("expected an error for a missing host")
 	}

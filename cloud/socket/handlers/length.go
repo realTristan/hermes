@@ -2,6 +2,7 @@ package handlers
 
 import (
 	hermes "github.com/realTristan/hermes"
+	"github.com/realTristan/hermes/cloud/internal/shared"
 	utils "github.com/realTristan/hermes/cloud/socket/utils"
 )
 
@@ -13,5 +14,5 @@ import (
 // Returns:
 //   - []byte: A JSON-encoded byte slice containing the length of the cache.
 func Length(_ *utils.Params, c *hermes.Cache) []byte {
-	return utils.Success(c.Length())
+	return shared.Success(c.Length())
 }

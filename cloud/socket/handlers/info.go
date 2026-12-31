@@ -2,6 +2,7 @@ package handlers
 
 import (
 	hermes "github.com/realTristan/hermes"
+	"github.com/realTristan/hermes/cloud/internal/shared"
 	utils "github.com/realTristan/hermes/cloud/socket/utils"
 )
 
@@ -14,11 +15,7 @@ import (
 // Returns:
 //   - A byte slice representing the information about the cache.
 func Info(_ *utils.Params, c *hermes.Cache) []byte {
-	if info, err := c.Info(); err != nil {
-		return utils.Error(err)
-	} else {
-		return utils.Success(info)
-	}
+	return shared.Result(c.Info())
 }
 
 // InfoForTesting is a function that returns information about the cache for testing purposes.
@@ -30,9 +27,5 @@ func Info(_ *utils.Params, c *hermes.Cache) []byte {
 // Returns:
 //   - A byte slice representing the information about the cache for testing purposes.
 func InfoForTesting(_ *utils.Params, c *hermes.Cache) []byte {
-	if info, err := c.InfoForTesting(); err != nil {
-		return utils.Error(err)
-	} else {
-		return utils.Success(info)
-	}
+	return shared.Result(c.InfoForTesting())
 }

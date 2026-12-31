@@ -1,8 +1,7 @@
 package utils
 
 import (
-	"encoding/base64"
-	"encoding/json"
+	"github.com/realTristan/hermes/cloud/internal/shared"
 )
 
 // Decode is a generic function that decodes a base64-encoded string and unmarshals the resulting JSON into a provided value.
@@ -13,10 +12,5 @@ import (
 // Returns:
 //   - error: An error if the decoding or unmarshaling fails, or nil if successful.
 func Decode[T any](s string, v *T) error {
-	if data, err := base64.StdEncoding.DecodeString(s); err != nil {
-		return err
-	} else if err := json.Unmarshal(data, v); err != nil {
-		return err
-	}
-	return nil
+	return shared.Decode(s, v)
 }

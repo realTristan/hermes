@@ -2,6 +2,7 @@ package handlers
 
 import (
 	hermes "github.com/realTristan/hermes"
+	"github.com/realTristan/hermes/cloud/internal/shared"
 	utils "github.com/realTristan/hermes/cloud/socket/utils"
 )
 
@@ -13,32 +14,14 @@ import (
 // Returns:
 //   - []byte: A JSON-encoded byte slice containing a success message or an error message if the initialization fails.
 func FTInit(p *utils.Params, c *hermes.Cache) []byte {
-	var (
-		maxSize       int
-		maxBytes      int
-		minWordLength int
-	)
-
-	// Get the max length parameter
-	if err := utils.GetMaxSizeParam(p, &maxSize); err != nil {
-		return utils.Error(err)
+	settings, err := getFTSettings(p)
+	if err != nil {
+		return shared.Error(err)
 	}
 
-	// Get the max bytes parameter
-	if err := utils.GetMaxBytesParam(p, &maxBytes); err != nil {
-		return utils.Error(err)
-	}
+	err = c.FTInit(settings.maxSize, settings.maxBytes, settings.minWordLength)
 
-	// Get the min word length parameter
-	if err := utils.GetMinWordLengthParam(p, &minWordLength); err != nil {
-		return utils.Error(err)
-	}
-
-	// Initialize the full-text cache
-	if err := c.FTInit(maxSize, maxBytes, minWordLength); err != nil {
-		return utils.Error(err)
-	}
-	return utils.Success("null")
+	return shared.Done(err)
 }
 
 // FTInitJson is a handler function that returns a fiber context handler function for initializing the full-text search cache with a JSON object.
@@ -49,38 +32,43 @@ func FTInit(p *utils.Params, c *hermes.Cache) []byte {
 // Returns:
 //   - []byte: A JSON-encoded byte slice containing a success message or an error message if the initialization fails.
 func FTInitJson(p *utils.Params, c *hermes.Cache) []byte {
-	var (
-		maxSize       int
-		maxBytes      int
-		minWordLength int
-		json          map[string]map[string]any
-	)
-
-	// Get the max length from the query
-	if err := utils.GetMaxSizeParam(p, &maxSize); err != nil {
-		return utils.Error(err)
+	settings, err := getFTSettings(p)
+	if err != nil {
+		return shared.Error(err)
 	}
 
-	// Get the max bytes from the query
-	if err := utils.GetMaxBytesParam(p, &maxBytes); err != nil {
-		return utils.Error(err)
+	var data map[string]map[string]any
+	if err := utils.GetJSONParam(p, &data); err != nil {
+		return shared.Error(err)
 	}
 
-	// Get the min word length from the query
-	if err := utils.GetMinWordLengthParam(p, &minWordLength); err != nil {
-		return utils.Error(err)
+	err = c.FTInitWithMap(data, settings.maxSize, settings.maxBytes, settings.minWordLength)
+
+	return shared.Done(err)
+}
+
+// ftSettings is a struct that contains the settings to initialize the full-text cache with.
+type ftSettings struct {
+	maxSize       int
+	maxBytes      int
+	minWordLength int
+}
+
+// getFTSettings gets the full-text settings from the request parameters.
+func getFTSettings(p *utils.Params) (ftSettings, error) {
+	var settings ftSettings
+
+	if err := utils.GetMaxSizeParam(p, &settings.maxSize); err != nil {
+		return settings, err
 	}
 
-	// Get the JSON from the query
-	if err := utils.GetJSONParam(p, &json); err != nil {
-		return utils.Error(err)
+	if err := utils.GetMaxBytesParam(p, &settings.maxBytes); err != nil {
+		return settings, err
 	}
 
-	// Initialize the full-text cache
-	if err := c.FTInitWithMap(json, maxSize, maxBytes, minWordLength); err != nil {
-		return utils.Error(err)
+	if err := utils.GetMinWordLengthParam(p, &settings.minWordLength); err != nil {
+		return settings, err
 	}
 
-	// Return success message
-	return utils.Success("null")
+	return settings, nil
 }

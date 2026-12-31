@@ -14,6 +14,7 @@ type Socket struct {
 func (s *Socket) SetActive() {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
+
 	s.active = true
 }
 
@@ -22,10 +23,13 @@ func (s *Socket) SetActive() {
 func (s *Socket) TrySetActive() bool {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
+
 	if s.active {
 		return false
 	}
+
 	s.active = true
+
 	return true
 }
 
@@ -33,6 +37,7 @@ func (s *Socket) TrySetActive() bool {
 func (s *Socket) SetInactive() {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
+
 	s.active = false
 }
 
@@ -40,5 +45,6 @@ func (s *Socket) SetInactive() {
 func (s *Socket) IsActive() bool {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
+
 	return s.active
 }

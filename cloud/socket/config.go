@@ -16,6 +16,9 @@ const DefaultMaxMessageSize int64 = 32 * 1024 * 1024
 // it, a client that never reads would keep the only connection busy.
 const writeTimeout time.Duration = 30 * time.Second
 
+// anyOrigin is the allowed origin that lets every website connect.
+const anyOrigin string = "*"
+
 // Config is a struct that contains the optional settings for the websocket router.
 type Config struct {
 	// The maximum size of a message, in bytes. The connection is closed if a client
@@ -36,11 +39,27 @@ func (config *Config) isAllowedOrigin(c *fiber.Ctx) bool {
 	if len(origin) == 0 {
 		return true
 	}
+
 	if len(config.AllowedOrigins) > 0 {
-		return slices.ContainsFunc(config.AllowedOrigins, func(allowed string) bool {
-			return allowed == "*" || strings.EqualFold(allowed, origin)
-		})
+		return config.isInAllowedOrigins(origin)
 	}
+
+	return isSameHost(origin, string(c.Context().Host()))
+}
+
+// isInAllowedOrigins checks if a website is in the list of allowed origins.
+func (config *Config) isInAllowedOrigins(origin string) bool {
+	return slices.ContainsFunc(config.AllowedOrigins, func(allowed string) bool {
+		return allowed == anyOrigin || strings.EqualFold(allowed, origin)
+	})
+}
+
+// isSameHost checks if a website is on the same host as the server.
+func isSameHost(origin string, host string) bool {
 	u, err := url.Parse(origin)
-	return err == nil && len(u.Host) > 0 && strings.EqualFold(u.Host, string(c.Context().Host()))
+	if err != nil || len(u.Host) == 0 {
+		return false
+	}
+
+	return strings.EqualFold(u.Host, host)
 }

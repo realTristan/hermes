@@ -2,6 +2,7 @@ package handlers
 
 import (
 	hermes "github.com/realTristan/hermes"
+	"github.com/realTristan/hermes/cloud/internal/shared"
 	utils "github.com/realTristan/hermes/cloud/socket/utils"
 )
 
@@ -14,5 +15,6 @@ import (
 //   - []byte: A JSON-encoded byte slice containing a success message or an error message if the sequencing fails.
 func FTSequenceIndices(_ *utils.Params, c *hermes.Cache) []byte {
 	c.FTSequenceIndices()
-	return utils.Success("null")
+
+	return shared.Done(nil)
 }

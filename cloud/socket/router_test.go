@@ -22,6 +22,7 @@ func FuzzHandleMessage(f *testing.F) {
 			f.Add([]byte(`{"function":"` + function + `"` + params + `}`))
 		}
 	}
+
 	f.Add([]byte(`null`))
 	f.Add([]byte(`[]`))
 	f.Fuzz(func(t *testing.T, msg []byte) {

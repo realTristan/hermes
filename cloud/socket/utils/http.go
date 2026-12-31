@@ -1,8 +1,7 @@
 package utils
 
 import (
-	"encoding/json"
-	"fmt"
+	"github.com/realTristan/hermes/cloud/internal/shared"
 )
 
 // Error is a function that returns an error message with the provided error.
@@ -12,9 +11,7 @@ import (
 // Returns:
 //   - []byte: A byte slice containing the error message with the provided error.
 func Error[T any](err T) []byte {
-	// Encode the message, because it can contain quotes. Encoding a string never fails.
-	message, _ := json.Marshal(fmt.Sprint(err))
-	return []byte(fmt.Sprintf(`{"success":false,"error":%s}`, message))
+	return shared.Error(err)
 }
 
 // Success is a function that returns a success message with the provided data.
@@ -24,12 +21,5 @@ func Error[T any](err T) []byte {
 // Returns:
 //   - []byte: A byte slice containing the success message with the provided data.
 func Success[T any](v T) []byte {
-	if s, ok := any(v).(string); ok {
-		return []byte(fmt.Sprintf(`{"success":true,"data":%s}`, s))
-	}
-	data, err := json.Marshal(v)
-	if err != nil {
-		return Error(err)
-	}
-	return []byte(fmt.Sprintf(`{"success":true,"data":%s}`, data))
+	return shared.Success(v)
 }

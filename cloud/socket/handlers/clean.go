@@ -2,6 +2,7 @@ package handlers
 
 import (
 	hermes "github.com/realTristan/hermes"
+	"github.com/realTristan/hermes/cloud/internal/shared"
 	utils "github.com/realTristan/hermes/cloud/socket/utils"
 )
 
@@ -14,7 +15,8 @@ import (
 //   - []byte: A JSON-encoded byte slice containing a success message or an error message if the cleaning fails.
 func Clean(_ *utils.Params, c *hermes.Cache) []byte {
 	c.Clean()
-	return utils.Success("null")
+
+	return shared.Done(nil)
 }
 
 // FTClean is a handler function that returns a fiber context handler function for cleaning the full-text storage.
@@ -25,8 +27,5 @@ func Clean(_ *utils.Params, c *hermes.Cache) []byte {
 // Returns:
 //   - []byte: A JSON-encoded byte slice containing a success message or an error message if the cleaning fails.
 func FTClean(_ *utils.Params, c *hermes.Cache) []byte {
-	if err := c.FTClean(); err != nil {
-		return utils.Error(err)
-	}
-	return utils.Success("null")
+	return shared.Done(c.FTClean())
 }

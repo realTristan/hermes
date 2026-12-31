@@ -3,7 +3,7 @@ package handlers
 import (
 	"github.com/gofiber/fiber/v2"
 	hermes "github.com/realTristan/hermes"
-	utils "github.com/realTristan/hermes/cloud/api/utils"
+	"github.com/realTristan/hermes/cloud/internal/shared"
 )
 
 // FTSequenceIndices is a handler function that returns a fiber context handler function for sequencing the full-text storage indices.
@@ -15,6 +15,7 @@ import (
 func FTSequenceIndices(c *hermes.Cache) func(ctx *fiber.Ctx) error {
 	return func(ctx *fiber.Ctx) error {
 		c.FTSequenceIndices()
-		return ctx.Send(utils.Success("null"))
+
+		return ctx.Send(shared.Done(nil))
 	}
 }

@@ -3,7 +3,7 @@ package handlers
 import (
 	"github.com/gofiber/fiber/v2"
 	hermes "github.com/realTristan/hermes"
-	utils "github.com/realTristan/hermes/cloud/api/utils"
+	"github.com/realTristan/hermes/cloud/internal/shared"
 )
 
 // Info is a function that returns information about the cache.
@@ -16,11 +16,7 @@ import (
 //     The function returns information about the cache.
 func Info(c *hermes.Cache) func(ctx *fiber.Ctx) error {
 	return func(ctx *fiber.Ctx) error {
-		if info, err := c.Info(); err != nil {
-			return ctx.Send(utils.Error(err))
-		} else {
-			return ctx.Send(utils.Success(info))
-		}
+		return ctx.Send(shared.Result(c.Info()))
 	}
 }
 
@@ -34,10 +30,6 @@ func Info(c *hermes.Cache) func(ctx *fiber.Ctx) error {
 //     The function returns information about the cache for testing purposes.
 func InfoForTesting(c *hermes.Cache) func(ctx *fiber.Ctx) error {
 	return func(ctx *fiber.Ctx) error {
-		if info, err := c.InfoForTesting(); err != nil {
-			return ctx.Send(utils.Error(err))
-		} else {
-			return ctx.Send(utils.Success(info))
-		}
+		return ctx.Send(shared.Result(c.InfoForTesting()))
 	}
 }

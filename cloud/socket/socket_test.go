@@ -19,18 +19,23 @@ import (
 // serve starts a server on a random port and returns its address.
 func serve(t *testing.T, config ...ws.Config) string {
 	t.Helper()
+
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	app := fiber.New(fiber.Config{DisableStartupMessage: true})
 	if len(config) > 0 {
 		ws.SetRouterWithConfig(app, hermes.InitCache(), config[0])
 	} else {
 		ws.SetRouter(app, hermes.InitCache())
 	}
+
 	go func() { _ = app.Listener(listener) }()
+
 	t.Cleanup(func() { _ = app.ShutdownWithTimeout(time.Second) })
+
 	return "ws://" + listener.Addr().String()
 }
 
@@ -38,14 +43,17 @@ func serve(t *testing.T, config ...ws.Config) string {
 // still be closing, so it's tried more than once.
 func connect(t *testing.T, addr string) *websocket.Conn {
 	t.Helper()
+
 	for i := 0; ; i++ {
 		conn, _, err := websocket.DefaultDialer.Dial(addr+"/ws/hermes", nil)
 		if err == nil {
 			t.Cleanup(func() { conn.Close() })
+
 			return conn
 		} else if i == 20 {
 			t.Fatalf("connecting: %v", err)
 		}
+
 		time.Sleep(25 * time.Millisecond)
 	}
 }
@@ -53,18 +61,23 @@ func connect(t *testing.T, addr string) *websocket.Conn {
 // send sends a message, and decodes the response.
 func send(t *testing.T, conn *websocket.Conn, message string) any {
 	t.Helper()
+
 	if err := conn.WriteMessage(websocket.TextMessage, []byte(message)); err != nil {
 		t.Fatalf("%s: %v", message, err)
 	}
+
 	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+
 	_, data, err := conn.ReadMessage()
 	if err != nil {
 		t.Fatalf("%s: %v", message, err)
 	}
+
 	var response any
 	if err := json.Unmarshal(data, &response); err != nil {
 		t.Fatalf("%s: invalid response %q: %v", message, data, err)
 	}
+
 	return response
 }
 
@@ -148,6 +161,7 @@ func TestInvalidMessages(t *testing.T) {
 func TestInitWithNull(t *testing.T) {
 	conn := connect(t, serve(t))
 	send(t, conn, `{"function":"ft.init.json","maxbytes":-1,"maxsize":-1,"minwordlength":3,"json":"`+b64("null")+`"}`)
+
 	if got := send(t, conn, `{"function":"cache.set","key":"a","value":"`+b64("{}")+`"}`); !reflect.DeepEqual(got, success(nil)) {
 		t.Errorf("got %v", got)
 	}
@@ -159,6 +173,7 @@ func TestReconnect(t *testing.T) {
 	// Only one connection is allowed at a time
 	conn := connect(t, addr)
 	send(t, conn, `{"function":"cache.length"}`)
+
 	if _, res, err := websocket.DefaultDialer.Dial(addr+"/ws/hermes", nil); err == nil {
 		t.Error("connected twice")
 	} else if res == nil || res.StatusCode != http.StatusLocked {
@@ -176,6 +191,7 @@ func TestReconnect(t *testing.T) {
 	if _, _, err := websocket.DefaultDialer.Dial(addr+"/ws/unknown", nil); err == nil {
 		t.Error("connected to an unknown path")
 	}
+
 	send(t, connect(t, addr), `{"function":"cache.length"}`)
 }
 
@@ -197,17 +213,21 @@ func TestAllowedOrigins(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			addr := serve(t, ws.Config{AllowedOrigins: test.allowed})
+
 			header := http.Header{}
 			if test.origin != "" {
 				header.Set("Origin", strings.Replace(test.origin, "HOST", strings.TrimPrefix(addr, "ws://"), 1))
 			}
+
 			conn, res, err := websocket.DefaultDialer.Dial(addr+"/ws/hermes", header)
 			if err == nil {
 				defer conn.Close()
 			}
+
 			if (err == nil) != test.ok {
 				t.Fatalf("got error %v", err)
 			}
+
 			if !test.ok && (res == nil || res.StatusCode != http.StatusForbidden) {
 				t.Errorf("got response %v", res)
 			}
@@ -224,9 +244,11 @@ func TestMaxMessageSize(t *testing.T) {
 	if err := conn.WriteMessage(websocket.TextMessage, make([]byte, 101)); err != nil {
 		t.Fatal(err)
 	}
+
 	if _, _, err := conn.ReadMessage(); !websocket.IsCloseError(err, websocket.CloseMessageTooBig) {
 		t.Errorf("got error %v", err)
 	}
+
 	conn.Close()
 	send(t, connect(t, addr), `{"function":"cache.length"}`)
 }

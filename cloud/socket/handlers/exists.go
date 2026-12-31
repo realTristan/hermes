@@ -2,6 +2,7 @@ package handlers
 
 import (
 	hermes "github.com/realTristan/hermes"
+	"github.com/realTristan/hermes/cloud/internal/shared"
 	utils "github.com/realTristan/hermes/cloud/socket/utils"
 )
 
@@ -13,15 +14,10 @@ import (
 // Returns:
 //   - []byte: A JSON-encoded byte slice containing a boolean value indicating whether the key exists in the cache or an error message if the key is not provided.
 func Exists(p *utils.Params, c *hermes.Cache) []byte {
-	// Get the key from the query
-	var (
-		key string
-		err error
-	)
-	if key, err = utils.GetKeyParam(p); err != nil {
-		return utils.Error("key not provided")
+	key, err := utils.GetKeyParam(p)
+	if err != nil {
+		return shared.Error(shared.ErrKeyNotProvided)
 	}
 
-	// Return whether the key exists
-	return utils.Success(c.Exists(key))
+	return shared.Success(c.Exists(key))
 }

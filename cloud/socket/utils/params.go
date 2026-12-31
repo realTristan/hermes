@@ -3,6 +3,8 @@ package utils
 import (
 	"encoding/json"
 	"errors"
+
+	"github.com/realTristan/hermes/cloud/internal/shared"
 )
 
 // Params is a struct that represents the query parameters.
@@ -23,6 +25,7 @@ func ParseParams(msg []byte) (*Params, error) {
 	if err := json.Unmarshal(msg, &data.values); err != nil {
 		return nil, err
 	}
+
 	return data, nil
 }
 
@@ -40,11 +43,12 @@ func (p *Params) Get(key string) any {
 // Returns:
 //   - (string, error): The value of the "function" query parameter and an error if the parameter is not provided or is not a string, or nil if successful.
 func (p *Params) GetFunction() (string, error) {
-	if f, ok := p.Get("function").(string); !ok {
+	function, ok := p.Get(shared.FunctionParam).(string)
+	if !ok {
 		return "", errors.New("no function provided")
-	} else {
-		return f, nil
 	}
+
+	return function, nil
 }
 
 // GetKeyParam is a function that retrieves the value of the "key" query parameter from a Params struct.
@@ -54,11 +58,12 @@ func (p *Params) GetFunction() (string, error) {
 // Returns:
 //   - (string, error): The value of the "key" query parameter and an error if the parameter is not provided or is not a string, or nil if successful.
 func GetKeyParam(p *Params) (string, error) {
-	if k, ok := p.Get("key").(string); !ok || len(k) == 0 {
+	key, ok := p.Get(shared.KeyParam).(string)
+	if !ok || len(key) == 0 {
 		return "", errors.New("no key provided")
-	} else {
-		return k, nil
 	}
+
+	return key, nil
 }
 
 // GetQueryParam is a function that retrieves the value of the "query" query parameter from a Params struct.
@@ -68,11 +73,12 @@ func GetKeyParam(p *Params) (string, error) {
 // Returns:
 //   - (string, error): The value of the "query" query parameter and an error if the parameter is not provided or is not a string, or nil if successful.
 func GetQueryParam(p *Params) (string, error) {
-	if q, ok := p.Get("query").(string); !ok || len(q) == 0 {
+	query, ok := p.Get(shared.QueryParam).(string)
+	if !ok || len(query) == 0 {
 		return "", errors.New("no query provided")
-	} else {
-		return q, nil
 	}
+
+	return query, nil
 }
 
 // GetValueParam is a generic function that retrieves the value of the "value" query parameter from a Params struct and decodes it into a provided value.
@@ -83,14 +89,7 @@ func GetQueryParam(p *Params) (string, error) {
 // Returns:
 //   - error: An error if the decoding fails or the "value" query parameter is not provided or is not a string, or nil if successful.
 func GetValueParam[T any](p *Params, value *T) error {
-	if s, ok := p.Get("value").(string); !ok || len(s) == 0 {
-		return errors.New("invalid value")
-	} else {
-		if err := Decode(s, &value); err != nil {
-			return err
-		}
-	}
-	return nil
+	return getEncodedParam(p, shared.ValueParam, &value)
 }
 
 // GetMaxSizeParam is a function that retrieves the value of the "maxsize" query parameter from a Params struct and stores it in a provided integer pointer.
@@ -101,12 +100,7 @@ func GetValueParam[T any](p *Params, value *T) error {
 // Returns:
 //   - error: An error if the "maxsize" query parameter is not provided or is not a float64, or nil if successful.
 func GetMaxSizeParam(p *Params, maxSize *int) error {
-	if i, ok := p.Get("maxsize").(float64); !ok {
-		return errors.New("invalid maxsize")
-	} else {
-		*maxSize = int(i)
-	}
-	return nil
+	return getIntParam(p, shared.MaxSizeParam, maxSize)
 }
 
 // GetMaxBytesParam is a function that retrieves the value of the "maxbytes" query parameter from a Params struct and stores it in a provided integer pointer.
@@ -117,12 +111,7 @@ func GetMaxSizeParam(p *Params, maxSize *int) error {
 // Returns:
 //   - error: An error if the "maxbytes" query parameter is not provided or is not a float64, or nil if successful.
 func GetMaxBytesParam(p *Params, maxBytes *int) error {
-	if i, ok := p.Get("maxbytes").(float64); !ok {
-		return errors.New("invalid maxbytes")
-	} else {
-		*maxBytes = int(i)
-	}
-	return nil
+	return getIntParam(p, shared.MaxBytesParam, maxBytes)
 }
 
 // GetMinWordLengthParam is a function that retrieves the value of the "minwordlength" query parameter from a Params struct and stores it in a provided integer pointer.
@@ -133,12 +122,7 @@ func GetMaxBytesParam(p *Params, maxBytes *int) error {
 // Returns:
 //   - error: An error if the "minwordlength" query parameter is not provided or is not a float64, or nil if successful.
 func GetMinWordLengthParam(p *Params, minWordLength *int) error {
-	if i, ok := p.Get("minwordlength").(float64); !ok {
-		return errors.New("invalid minwordlength")
-	} else {
-		*minWordLength = int(i)
-	}
-	return nil
+	return getIntParam(p, shared.MinWordLengthParam, minWordLength)
 }
 
 // GetJSONParam is a generic function that retrieves the value of the "json" query parameter from a Params struct and decodes it into a provided value.
@@ -149,12 +133,7 @@ func GetMinWordLengthParam(p *Params, minWordLength *int) error {
 // Returns:
 //   - error: An error if the decoding fails or the "json" query parameter is not provided or is not a string, or nil if successful.
 func GetJSONParam[T any](p *Params, json *T) error {
-	if s, ok := p.Get("json").(string); !ok || len(s) == 0 {
-		return errors.New("invalid json")
-	} else if err := Decode(s, &json); err != nil {
-		return err
-	}
-	return nil
+	return getEncodedParam(p, shared.JSONParam, &json)
 }
 
 // GetSchemaParam is a function that retrieves the value of the "schema" query parameter from a Params struct and decodes it into a provided map of string-boolean pairs.
@@ -165,12 +144,7 @@ func GetJSONParam[T any](p *Params, json *T) error {
 // Returns:
 //   - error: An error if the decoding fails or the "schema" query parameter is not provided or is not a string, or nil if successful.
 func GetSchemaParam(p *Params, schema *map[string]bool) error {
-	if s, ok := p.Get("schema").(string); !ok || len(s) == 0 {
-		return errors.New("invalid schema")
-	} else if err := Decode(s, schema); err != nil {
-		return err
-	}
-	return nil
+	return getEncodedParam(p, shared.SchemaParam, schema)
 }
 
 // GetLimitParam is a function that retrieves the value of the "limit" query parameter from a Params struct and stores it in a provided integer pointer.
@@ -181,12 +155,7 @@ func GetSchemaParam(p *Params, schema *map[string]bool) error {
 // Returns:
 //   - error: An error if the "limit" query parameter is not provided or is not a float64, or nil if successful.
 func GetLimitParam(p *Params, limit *int) error {
-	if i, ok := p.Get("limit").(float64); !ok {
-		return errors.New("invalid limit")
-	} else {
-		*limit = int(i)
-	}
-	return nil
+	return getIntParam(p, shared.LimitParam, limit)
 }
 
 // GetStrictParam is a function that retrieves the value of the "strict" query parameter from a Params struct and stores it in a provided boolean pointer.
@@ -197,10 +166,34 @@ func GetLimitParam(p *Params, limit *int) error {
 // Returns:
 //   - error: An error if the "strict" query parameter is not provided or is not a boolean, or nil if successful.
 func GetStrictParam(p *Params, strict *bool) error {
-	if b, ok := p.Get("strict").(bool); !ok {
-		return errors.New("invalid strict")
-	} else {
-		*strict = b
+	b, ok := p.Get(shared.StrictParam).(bool)
+	if !ok {
+		return shared.InvalidParam(shared.StrictParam)
 	}
+
+	*strict = b
+
 	return nil
+}
+
+// getIntParam stores a parameter in an integer pointer. JSON numbers are always decoded as a float64.
+func getIntParam(p *Params, name string, value *int) error {
+	number, ok := p.Get(name).(float64)
+	if !ok {
+		return shared.InvalidParam(name)
+	}
+
+	*value = int(number)
+
+	return nil
+}
+
+// getEncodedParam decodes a parameter that is base64-encoded JSON.
+func getEncodedParam[T any](p *Params, name string, value *T) error {
+	s, ok := p.Get(name).(string)
+	if !ok || len(s) == 0 {
+		return shared.InvalidParam(name)
+	}
+
+	return Decode(s, value)
 }

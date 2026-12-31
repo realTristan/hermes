@@ -2,6 +2,7 @@ package handlers
 
 import (
 	hermes "github.com/realTristan/hermes"
+	"github.com/realTristan/hermes/cloud/internal/shared"
 	utils "github.com/realTristan/hermes/cloud/socket/utils"
 )
 
@@ -13,16 +14,12 @@ import (
 // Returns:
 //   - []byte: A JSON-encoded byte slice containing a success message or an error message if the key is not provided or the deletion fails.
 func Delete(p *utils.Params, c *hermes.Cache) []byte {
-	// Get the key from the query
-	var (
-		key string
-		err error
-	)
-	if key, err = utils.GetKeyParam(p); err != nil {
-		return utils.Error("key not provided")
+	key, err := utils.GetKeyParam(p)
+	if err != nil {
+		return shared.Error(shared.ErrKeyNotProvided)
 	}
 
-	// Delete the key from the cache
 	c.Delete(key)
-	return utils.Success("null")
+
+	return shared.Done(nil)
 }

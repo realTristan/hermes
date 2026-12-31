@@ -1,9 +1,8 @@
 package handlers
 
 import (
-	"encoding/json"
-
 	hermes "github.com/realTristan/hermes"
+	"github.com/realTristan/hermes/cloud/internal/shared"
 	utils "github.com/realTristan/hermes/cloud/socket/utils"
 )
 
@@ -15,40 +14,12 @@ import (
 // Returns:
 //   - []byte: A JSON-encoded byte slice containing the search results or an error message if the search fails.
 func Search(p *utils.Params, c *hermes.Cache) []byte {
-	var (
-		strict bool
-		query  string
-		limit  int
-		err    error
-	)
-
-	// Get the query from the params
-	if query, err = utils.GetQueryParam(p); err != nil {
-		return utils.Error("query not provided")
+	params, err := getWordSearchParams(p, shared.ErrQueryNotProvided)
+	if err != nil {
+		return shared.Error(err)
 	}
 
-	// Get the limit from the params
-	if err := utils.GetLimitParam(p, &limit); err != nil {
-		return utils.Error(err)
-	}
-
-	// Get the strict from the params
-	if err := utils.GetStrictParam(p, &strict); err != nil {
-		return utils.Error(err)
-	}
-
-	// Search for the query
-	if res, err := c.Search(hermes.SearchParams{
-		Query:  query,
-		Limit:  limit,
-		Strict: strict,
-	}); err != nil {
-		return utils.Error(err)
-	} else if data, err := json.Marshal(res); err != nil {
-		return utils.Error(err)
-	} else {
-		return data
-	}
+	return shared.JSON(c.Search(params))
 }
 
 // SearchOneWord is a handler function that returns a fiber context handler function for searching the cache for a single word query.
@@ -59,42 +30,12 @@ func Search(p *utils.Params, c *hermes.Cache) []byte {
 // Returns:
 //   - []byte: A JSON-encoded byte slice containing the search results or an error message if the search fails.
 func SearchOneWord(p *utils.Params, c *hermes.Cache) []byte {
-	var (
-		strict bool
-		query  string
-		err    error
-		limit  int
-	)
-
-	// Get the query from the params
-	if query, err = utils.GetQueryParam(p); err != nil {
-		return utils.Error("invalid query")
+	params, err := getWordSearchParams(p, shared.ErrInvalidQuery)
+	if err != nil {
+		return shared.Error(err)
 	}
 
-	// Get the limit from the params
-	if err := utils.GetLimitParam(p, &limit); err != nil {
-		return utils.Error(err)
-	}
-
-	// Get the strict from the params
-	if err := utils.GetStrictParam(p, &strict); err != nil {
-		return utils.Error(err)
-	}
-
-	// Search for the query
-	if res, err := c.SearchOneWord(hermes.SearchParams{
-		Query:  query,
-		Limit:  limit,
-		Strict: strict,
-	}); err != nil {
-		return utils.Error(err)
-	} else {
-		if data, err := json.Marshal(res); err != nil {
-			return utils.Error(err)
-		} else {
-			return data
-		}
-	}
+	return shared.JSON(c.SearchOneWord(params))
 }
 
 // SearchValues is a handler function that returns a fiber context handler function for searching the cache for a query in values.
@@ -105,42 +46,12 @@ func SearchOneWord(p *utils.Params, c *hermes.Cache) []byte {
 // Returns:
 //   - []byte: A JSON-encoded byte slice containing the search results or an error message if the search fails.
 func SearchValues(p *utils.Params, c *hermes.Cache) []byte {
-	var (
-		query  string
-		limit  int
-		err    error
-		schema map[string]bool
-	)
-
-	// Get the query from the params
-	if query, err = utils.GetQueryParam(p); err != nil {
-		return utils.Error("invalid query")
+	params, err := getValuesSearchParams(p)
+	if err != nil {
+		return shared.Error(err)
 	}
 
-	// Get the limit from the params
-	if err := utils.GetLimitParam(p, &limit); err != nil {
-		return utils.Error(err)
-	}
-
-	// Get the schema from the params
-	if err := utils.GetSchemaParam(p, &schema); err != nil {
-		return utils.Error(err)
-	}
-
-	// Search for the query
-	if res, err := c.SearchValues(hermes.SearchParams{
-		Query:  query,
-		Limit:  limit,
-		Schema: schema,
-	}); err != nil {
-		return utils.Error(err)
-	} else {
-		if data, err := json.Marshal(res); err != nil {
-			return utils.Error(err)
-		} else {
-			return data
-		}
-	}
+	return shared.JSON(c.SearchValues(params))
 }
 
 // SearchWithKey is a handler function that returns a fiber context handler function for searching the cache for a query with a specific key.
@@ -151,40 +62,80 @@ func SearchValues(p *utils.Params, c *hermes.Cache) []byte {
 // Returns:
 //   - []byte: A JSON-encoded byte slice containing the search results or an error message if the search fails.
 func SearchWithKey(p *utils.Params, c *hermes.Cache) []byte {
-	var (
-		key   string
-		query string
-		err   error
-		limit int
-	)
-
-	// Get the query from the params
-	if query, err = utils.GetQueryParam(p); err != nil {
-		return utils.Error("invalid query")
+	params, err := getKeySearchParams(p)
+	if err != nil {
+		return shared.Error(err)
 	}
 
-	// Get the key from the params
-	if key, err = utils.GetKeyParam(p); err != nil {
-		return utils.Error("invalid key")
+	return shared.JSON(c.SearchWithKey(params))
+}
+
+// getWordSearchParams gets the query, limit, and strict parameters from a request. The provided
+// error is returned if there is no query.
+func getWordSearchParams(p *utils.Params, queryErr error) (hermes.SearchParams, error) {
+	var params hermes.SearchParams
+
+	query, err := utils.GetQueryParam(p)
+	if err != nil {
+		return params, queryErr
 	}
 
-	// Get the limit from the params
-	if err := utils.GetLimitParam(p, &limit); err != nil {
-		return utils.Error(err)
+	params.Query = query
+
+	if err := utils.GetLimitParam(p, &params.Limit); err != nil {
+		return params, err
 	}
 
-	// Search for the query
-	if res, err := c.SearchWithKey(hermes.SearchParams{
-		Query: query,
-		Key:   key,
-		Limit: limit,
-	}); err != nil {
-		return utils.Error(err)
-	} else {
-		if data, err := json.Marshal(res); err != nil {
-			return utils.Error(err)
-		} else {
-			return data
-		}
+	if err := utils.GetStrictParam(p, &params.Strict); err != nil {
+		return params, err
 	}
+
+	return params, nil
+}
+
+// getValuesSearchParams gets the query, limit, and schema parameters from a request.
+func getValuesSearchParams(p *utils.Params) (hermes.SearchParams, error) {
+	var params hermes.SearchParams
+
+	query, err := utils.GetQueryParam(p)
+	if err != nil {
+		return params, shared.ErrInvalidQuery
+	}
+
+	params.Query = query
+
+	if err := utils.GetLimitParam(p, &params.Limit); err != nil {
+		return params, err
+	}
+
+	if err := utils.GetSchemaParam(p, &params.Schema); err != nil {
+		return params, err
+	}
+
+	return params, nil
+}
+
+// getKeySearchParams gets the query, key, and limit parameters from a request.
+func getKeySearchParams(p *utils.Params) (hermes.SearchParams, error) {
+	var params hermes.SearchParams
+
+	query, err := utils.GetQueryParam(p)
+	if err != nil {
+		return params, shared.ErrInvalidQuery
+	}
+
+	params.Query = query
+
+	key, err := utils.GetKeyParam(p)
+	if err != nil {
+		return params, shared.ErrInvalidKey
+	}
+
+	params.Key = key
+
+	if err := utils.GetLimitParam(p, &params.Limit); err != nil {
+		return params, err
+	}
+
+	return params, nil
 }
