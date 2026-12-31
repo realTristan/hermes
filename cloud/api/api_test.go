@@ -74,7 +74,8 @@ func TestResponsesAreJSON(t *testing.T) {
 		success      bool
 	}{
 		// The error message contains quotes
-		{"POST", "/ft/maxsize", url.Values{"maxsize": {"abc"}}, false},
+		{"POST", "/cache/set", url.Values{"key": {"a\"b"}, "value": {"e30="}}, true},
+		{"POST", "/cache/set", url.Values{"key": {"a\"b"}, "value": {"e30="}}, false},
 		{"POST", "/ft/init", limits, true},
 		{"GET", "/cache/info", nil, true},
 		{"GET", "/cache/info/testing", nil, true},
@@ -87,8 +88,28 @@ func TestResponsesAreJSON(t *testing.T) {
 		}
 	}
 
-	if res, ok := request(t, app, "GET", "/cache/get/all", nil).(map[string]any); !ok || len(res) != 0 {
+	if res, ok := request(t, app, "GET", "/cache/get/all", nil).(map[string]any); !ok || len(res) != 1 {
 		t.Errorf("/cache/get/all = %v", res)
+	}
+}
+
+// TestInvalidParams checks that the errors are the same as the ones from the websocket.
+func TestInvalidParams(t *testing.T) {
+	app := fiber.New()
+	api.SetRoutes(app, hermes.InitCache())
+
+	for _, test := range []struct {
+		params url.Values
+		want   string
+	}{
+		{url.Values{"query": {"a"}, "strict": {"true"}, "limit": {"abc"}}, "invalid limit"},
+		{url.Values{"query": {"a"}, "strict": {"true"}, "limit": {"1.5"}}, "invalid limit"},
+		{url.Values{"query": {"a"}, "strict": {"maybe"}, "limit": {"1"}}, "invalid strict"},
+	} {
+		res, _ := request(t, app, "GET", "/ft/search", test.params).(map[string]any)
+		if res["error"] != test.want {
+			t.Errorf("%v = %v, want %q", test.params, res, test.want)
+		}
 	}
 }
 

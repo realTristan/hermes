@@ -69,10 +69,10 @@ func (p *Params) String(name string) string {
 //
 // Returns:
 //   - int: The number.
-//   - error: An error if the parameter is missing or isn't a number.
+//   - error: An error if the parameter is missing, or isn't a whole number that fits in an int.
 func (p *Params) Int(name string) (int, error) {
 	number, ok := p.Get(name).(float64)
-	if !ok {
+	if !ok || float64(int(number)) != number {
 		return 0, operations.InvalidParam(name)
 	}
 

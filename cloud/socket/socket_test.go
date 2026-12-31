@@ -150,6 +150,8 @@ func TestInvalidMessages(t *testing.T) {
 		`invalid`,
 		`{}`,
 		`{"function":"unknown"}`,
+		`{"function":"ft.search","query":"a","strict":false,"limit":1.5}`,
+		`{"function":"ft.init","maxsize":1e300,"maxbytes":-1,"minwordlength":3}`,
 		`{"function":"cache.set","key":"a","value":"!"}`,
 		`{"function":"cache.set","key":"a","value":"` + b64(`"string"`) + `"}`,
 	} {

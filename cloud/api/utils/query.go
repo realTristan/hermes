@@ -56,12 +56,17 @@ func (q *Query) Bool(name string) (bool, error) {
 	return parseParam(q, name, strconv.ParseBool)
 }
 
-// parseParam parses a parameter, or returns an error if it's missing.
+// parseParam parses a parameter, or returns the same error as the websocket if it's missing or invalid.
 func parseParam[T any](q *Query, name string, parse func(string) (T, error)) (T, error) {
 	var value string = q.String(name)
 	if len(value) == 0 {
 		return *new(T), operations.InvalidParam(name)
 	}
 
-	return parse(value)
+	result, err := parse(value)
+	if err != nil {
+		return *new(T), operations.InvalidParam(name)
+	}
+
+	return result, nil
 }
