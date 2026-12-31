@@ -58,11 +58,13 @@ func TestContains(t *testing.T) {
 // TestContainsPhrase compares ContainsPhrase with normalizing the value first.
 func TestContainsPhrase(t *testing.T) {
 	const letters = "aAbB1. \t\né"
+
 	random := func(length int) string {
 		var s strings.Builder
 		for i := 0; i < length; i++ {
 			s.WriteRune([]rune(letters)[rand.Intn(len([]rune(letters)))])
 		}
+
 		return s.String()
 	}
 	for i := 0; i < 50000; i++ {

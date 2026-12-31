@@ -14,10 +14,12 @@ const datasetPath = "testing/data/data_hash.json"
 // loadDataset initializes a cache with the repository's course dataset.
 func loadDataset(tb testing.TB) *hermes.Cache {
 	tb.Helper()
+
 	cache := hermes.InitCache()
 	if err := cache.FTInitWithJson(datasetPath, -1, -1, 3); err != nil {
 		tb.Fatal(err)
 	}
+
 	return cache
 }
 
@@ -30,6 +32,7 @@ func BenchmarkSearch(b *testing.B) {
 	} {
 		b.Run(fmt.Sprintf("query=%s/strict=%t", sp.Query, sp.Strict), func(b *testing.B) {
 			b.ReportAllocs()
+
 			for i := 0; i < b.N; i++ {
 				if res, err := cache.Search(sp); err != nil || len(res) == 0 {
 					b.Fatal(len(res), err)
@@ -43,6 +46,7 @@ func BenchmarkSearch(b *testing.B) {
 func BenchmarkSearchNoMatch(b *testing.B) {
 	cache := loadDataset(b)
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		if _, err := cache.Search(hermes.SearchParams{Query: "zzzz", Limit: 100}); err != nil {
 			b.Fatal(err)
@@ -53,6 +57,7 @@ func BenchmarkSearchNoMatch(b *testing.B) {
 func BenchmarkSearchWithKey(b *testing.B) {
 	cache := loadDataset(b)
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		if _, err := cache.SearchWithKey(hermes.SearchParams{Query: "computer", Key: "description", Limit: 100}); err != nil {
 			b.Fatal(err)
@@ -65,11 +70,13 @@ func BenchmarkSearchWithKey(b *testing.B) {
 func BenchmarkSetDelete(b *testing.B) {
 	cache := loadDataset(b)
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		key := fmt.Sprintf("bench_%d", i)
 		if err := cache.Set(key, map[string]any{"name": cache.WithFT("tristan simpson")}); err != nil {
 			b.Fatal(err)
 		}
+
 		cache.Delete(key)
 	}
 }
@@ -79,13 +86,17 @@ func BenchmarkFTInit(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
+
 	for i := 0; i < b.N; i++ {
 		b.StopTimer()
+
 		var data map[string]map[string]any
 		if err := json.Unmarshal(raw, &data); err != nil {
 			b.Fatal(err)
 		}
+
 		b.StartTimer()
+
 		if err := hermes.InitCache().FTInitWithMap(data, -1, -1, 3); err != nil {
 			b.Fatal(err)
 		}

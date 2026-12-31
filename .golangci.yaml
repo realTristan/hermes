@@ -4,10 +4,31 @@ linters:
     - bodyclose
     - errorlint
     - gosec
+
+    # code style
+    - funlen
+    - gocognit
+    - mnd
+    - nlreturn
+    - revive
+    - whitespace
+    - wsl_v5
   settings:
+    funlen:
+      lines: 60
+      statements: 35
+    gocognit:
+      min-complexity: 15
     gosec:
       excludes:
         - G602 # reports slice indices that are already checked
+    nlreturn:
+      block-size: 1
+    revive:
+      rules:
+        - name: early-return
+        - name: indent-error-flow
+        - name: superfluous-else
     staticcheck:
       checks:
         - all

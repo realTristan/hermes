@@ -19,6 +19,7 @@ func ids(results []map[string]any) []string {
 	for _, r := range results {
 		res = append(res, fmt.Sprint(r["id"]))
 	}
+
 	return res
 }
 
@@ -38,6 +39,7 @@ func TestSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	for _, test := range []struct {
 		query  string
 		limit  int
@@ -71,10 +73,12 @@ func TestSearchInvalidParams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	for _, sp := range []hermes.SearchParams{{Query: "", Limit: 1}, {Query: "  ", Limit: 1}, {Query: "a", Limit: 0}, {Query: "a", Limit: -1}} {
 		if _, err := index.Search(sp); err == nil {
 			t.Errorf("Search(%+v): expected an error", sp)
 		}
+
 		if _, err := index.SearchOneWord(sp); err == nil {
 			t.Errorf("SearchOneWord(%+v): expected an error", sp)
 		}
@@ -86,6 +90,7 @@ func TestSearchValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	for _, test := range []struct {
 		schema map[string]bool
 		limit  int
@@ -101,6 +106,7 @@ func TestSearchValues(t *testing.T) {
 			t.Errorf("schema %v, limit %d: got %v, %v, want %v", test.schema, test.limit, got, err, test.want)
 		}
 	}
+
 	res, err := index.SearchWithKey("Computer", "city", 10)
 	if got := ids(res); err != nil || !reflect.DeepEqual(got, []string{"4"}) {
 		t.Errorf("SearchWithKey: got %v, %v", got, err)
@@ -114,10 +120,12 @@ func TestInitDoesNotChangeInput(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if res, _ := index.Search(hermes.SearchParams{Query: "tristan", Limit: 1}); len(res) != 1 || res[0]["name"] != "Tristan Simpson" {
 			t.Errorf("got %v", res)
 		}
 	}
+
 	if !reflect.DeepEqual(data, testData()) {
 		t.Error("the provided data was changed")
 	}
@@ -127,10 +135,12 @@ func TestInitDoesNotChangeInput(t *testing.T) {
 // twice returns the same results in the same order.
 func TestSearchOrder(t *testing.T) {
 	params := hermes.SearchParams{Query: "comp", Limit: 25}
+
 	first, err := loadDataset(t).Search(params)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	second, err := loadDataset(t).Search(params)
 	if err != nil || !reflect.DeepEqual(first, second) {
 		t.Errorf("results are different (%v)", err)
@@ -142,16 +152,19 @@ func TestConcurrent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	var wg sync.WaitGroup
 	for i := 0; i < 8; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+
 			for _, query := range []string{"computer", "computer science", "to computer"} {
 				_, _ = index.Search(hermes.SearchParams{Query: query, Limit: 10})
 				_, _ = index.SearchValues(hermes.SearchParams{Query: query, Limit: 10})
 			}
 		}()
 	}
+
 	wg.Wait()
 }

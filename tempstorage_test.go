@@ -19,6 +19,7 @@ func TestMaxWordOverhead(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			return s
 		}
 		last = size()
@@ -29,6 +30,7 @@ func TestMaxWordOverhead(t *testing.T) {
 			if err := ts.insert(ft, fmt.Sprint(key), word); err != nil {
 				t.Fatal(err)
 			}
+
 			if s := size(); s-last > len(word)+maxWordOverhead {
 				t.Fatalf("%q added %d bytes", word, s-last)
 			} else {

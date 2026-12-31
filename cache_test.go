@@ -15,18 +15,22 @@ import (
 // stored using the key id0, id1, etc. in the full-text field "name".
 func newCache(t *testing.T, values ...string) *hermes.Cache {
 	t.Helper()
+
 	cache := hermes.InitCache()
 	if err := cache.FTInit(-1, -1, 3); err != nil {
 		t.Fatal(err)
 	}
+
 	for i, value := range values {
 		set(t, cache, fmt.Sprintf("id%d", i), value)
 	}
+
 	return cache
 }
 
 func set(t *testing.T, cache *hermes.Cache, key string, name string) {
 	t.Helper()
+
 	if err := cache.Set(key, map[string]any{"id": key, "name": cache.WithFT(name)}); err != nil {
 		t.Fatal(err)
 	}
@@ -39,16 +43,20 @@ func ids(results []map[string]any) []string {
 	for _, r := range results {
 		res = append(res, fmt.Sprint(r["id"]))
 	}
+
 	sort.Strings(res)
+
 	return res
 }
 
 func assertSearch(t *testing.T, cache *hermes.Cache, sp hermes.SearchParams, want ...string) {
 	t.Helper()
+
 	res, err := cache.Search(sp)
 	if err != nil {
 		t.Fatalf("Search(%q): %v", sp.Query, err)
 	}
+
 	if got := ids(res); !reflect.DeepEqual(got, append([]string{}, want...)) {
 		t.Errorf("Search(%q, strict=%t) = %v, want %v", sp.Query, sp.Strict, got, want)
 	}
@@ -65,6 +73,7 @@ func TestSearch(t *testing.T) {
 		"A Computer  Science club", // id6: two spaces
 		"Set of a kind",            // id7
 	)
+
 	tests := []struct {
 		name   string
 		query  string
@@ -102,6 +111,7 @@ func TestSearch(t *testing.T) {
 
 func TestSearchInvalidParams(t *testing.T) {
 	cache := newCache(t, "tristan simpson")
+
 	searches := map[string]func(hermes.SearchParams) ([]map[string]any, error){
 		"Search":        cache.Search,
 		"SearchOneWord": cache.SearchOneWord,
@@ -112,6 +122,7 @@ func TestSearchInvalidParams(t *testing.T) {
 		if _, err := search(hermes.SearchParams{Query: "", Key: "name", Limit: 10}); err == nil {
 			t.Errorf("%s: expected an error for an empty query", name)
 		}
+
 		if _, err := search(hermes.SearchParams{Query: "tristan", Key: "name", Limit: -1}); err == nil {
 			t.Errorf("%s: expected an error for a negative limit", name)
 		}
@@ -120,6 +131,7 @@ func TestSearchInvalidParams(t *testing.T) {
 			t.Errorf("%s: got %v, %v without a limit", name, res, err)
 		}
 	}
+
 	for _, name := range []string{"Search", "SearchOneWord"} {
 		if _, err := searches[name](hermes.SearchParams{Query: "  ", Limit: 10}); err == nil {
 			t.Errorf("%s: expected an error for a blank query", name)
@@ -132,6 +144,7 @@ func TestSearchLimit(t *testing.T) {
 	if err := cache.FTInit(-1, -1, 3); err != nil {
 		t.Fatal(err)
 	}
+
 	for i := 0; i < 20; i++ {
 		// The query is in more than one field, but should only be returned once
 		if err := cache.Set(fmt.Sprintf("id%d", i), map[string]any{
@@ -142,6 +155,7 @@ func TestSearchLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+
 	searches := map[string]func(limit int) ([]map[string]any, error){
 		"one word": func(limit int) ([]map[string]any, error) {
 			return cache.Search(hermes.SearchParams{Query: "comp", Limit: limit})
@@ -165,21 +179,29 @@ func TestSearchLimit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			seen := map[string]bool{}
-			for _, id := range ids(res) {
-				seen[id] = true
-			}
-			if len(res) != want || len(seen) != want {
-				t.Errorf("%s: limit %d returned %d results (%d unique), want %d", name, limit, len(res), len(seen), want)
+
+			if len(res) != want || countUnique(res) != want {
+				t.Errorf("%s, limit %d: got %d results (%d unique), want %d", name, limit, len(res), countUnique(res), want)
 			}
 		}
 	}
+}
+
+// countUnique returns the number of different entries in the search results.
+func countUnique(results []map[string]any) int {
+	seen := map[string]bool{}
+	for _, id := range ids(results) {
+		seen[id] = true
+	}
+
+	return len(seen)
 }
 
 func TestSearchValuesSchema(t *testing.T) {
 	cache := hermes.InitCache()
 	_ = cache.Set("a", map[string]any{"id": "a", "name": "tristan", "city": "toronto"})
 	_ = cache.Set("b", map[string]any{"id": "b", "name": "toronto", "city": "waterloo"})
+
 	for _, test := range []struct {
 		schema map[string]bool
 		want   []string
@@ -210,6 +232,7 @@ func TestDelete(t *testing.T) {
 	assertSearch(t, cache, hermes.SearchParams{Query: "bravo", Limit: 10}, "id1")
 	assertSearch(t, cache, hermes.SearchParams{Query: "shared", Limit: 10}, "id1", "id2")
 	assertSearch(t, cache, hermes.SearchParams{Query: "shared", Limit: 10, Strict: true}, "id1", "id2")
+
 	if length, _ := cache.FTStorageLength(); length != 3 {
 		t.Errorf("storage has %d words, want 3", length)
 	}
@@ -224,6 +247,7 @@ func TestDelete(t *testing.T) {
 	for _, key := range []string{"id0", "id1", "id2", "id3"} {
 		cache.Delete(key)
 	}
+
 	if length, _ := cache.FTStorageLength(); length != 0 || cache.Length() != 0 {
 		t.Errorf("%d words and %d keys left", length, cache.Length())
 	}
@@ -231,7 +255,9 @@ func TestDelete(t *testing.T) {
 
 func TestSetDoesNotChangeInput(t *testing.T) {
 	cache := newCache(t)
+
 	value := map[string]any{"id": "shared", "name": cache.WithFT("tristan")}
+
 	for _, key := range []string{"a", "b"} {
 		if err := cache.Set(key, value); err != nil {
 			t.Fatal(err)
@@ -242,9 +268,11 @@ func TestSetDoesNotChangeInput(t *testing.T) {
 
 	// Changing the map afterwards doesn't change the cache
 	value["id"] = "changed"
+
 	if got := cache.Get("a")["id"]; got != "shared" {
 		t.Errorf("got %v", got)
 	}
+
 	if err := cache.Set("a", value); err == nil {
 		t.Error("expected an error for an existing key")
 	}
@@ -255,16 +283,21 @@ func TestSetFailureIsRolledBack(t *testing.T) {
 	if err := cache.FTInit(3, -1, 3); err != nil {
 		t.Fatal(err)
 	}
+
 	set(t, cache, "a", "alpha")
+
 	if err := cache.Set("b", map[string]any{"id": "b", "name": cache.WithFT("alpha bravo charlie delta foxtrot")}); err == nil {
 		t.Fatal("expected the storage limit to be reached")
 	}
+
 	if cache.Exists("b") {
 		t.Error("the failed key is in the cache")
 	}
+
 	if length, _ := cache.FTStorageLength(); length != 1 {
 		t.Errorf("storage has %d words, want 1", length)
 	}
+
 	set(t, cache, "c", "echo")
 	assertSearch(t, cache, hermes.SearchParams{Query: "alpha", Limit: 10}, "a")
 	assertSearch(t, cache, hermes.SearchParams{Query: "bravo", Limit: 10})
@@ -288,6 +321,7 @@ func TestStorageLimits(t *testing.T) {
 		if err := cache.FTInit(test.maxSize, test.maxBytes, 3); err != nil {
 			t.Fatal(err)
 		}
+
 		err := cache.Set("a", map[string]any{"name": cache.WithFT(test.value)})
 		if (err == nil) != test.ok {
 			t.Errorf("%+v: got error %v", test, err)
@@ -304,6 +338,7 @@ func TestSetLimits(t *testing.T) {
 		if err := test.set(2); err == nil {
 			t.Errorf("%s(2): expected an error", test.name)
 		}
+
 		if err := test.set(1000); err != nil {
 			t.Errorf("%s(1000): %v", test.name, err)
 		}
@@ -317,13 +352,17 @@ func TestSetLimits(t *testing.T) {
 func TestFTInitFailureCanBeRetried(t *testing.T) {
 	cache := hermes.InitCache()
 	set(t, cache, "a", "alpha bravo charlie")
+
 	if err := cache.FTInit(1, -1, 3); err == nil || cache.FTIsInitialized() {
 		t.Fatalf("expected the storage limit to be reached, got %v", err)
 	}
+
 	if err := cache.FTInit(-1, -1, 3); err != nil {
 		t.Fatal(err)
 	}
+
 	assertSearch(t, cache, hermes.SearchParams{Query: "alpha", Limit: 10}, "a")
+
 	if got := cache.Get("a")["name"]; got != "alpha bravo charlie" {
 		t.Errorf("name is %v", got)
 	}
@@ -335,20 +374,25 @@ func TestFTInitWithMap(t *testing.T) {
 	if err := cache.FTInitWithMap(nil, -1, -1, 3); err != nil {
 		t.Fatal(err)
 	}
+
 	set(t, cache, "a", "alpha")
 
 	// With data that's already in the cache
 	cache = hermes.InitCache()
 	set(t, cache, "a", "alpha")
+
 	data := map[string]map[string]any{"b": {"id": "b", "name": cache.WithFT("bravo")}, "c": {"empty": cache.WithFT("")}}
 	if err := cache.FTInitWithMap(data, -1, -1, 3); err != nil {
 		t.Fatal(err)
 	}
+
 	if _, ok := data["b"]["name"].(*hermes.WFT); !ok || len(data) != 2 {
 		t.Errorf("the provided map was changed: %v", data)
 	}
+
 	assertSearch(t, cache, hermes.SearchParams{Query: "alpha", Limit: 10}, "a")
 	assertSearch(t, cache, hermes.SearchParams{Query: "bravo", Limit: 10}, "b")
+
 	if got := cache.Get("c")["empty"]; got != "" {
 		t.Errorf("empty full-text value is %#v", got)
 	}
@@ -356,6 +400,7 @@ func TestFTInitWithMap(t *testing.T) {
 	// With keys that already exist
 	cache = hermes.InitCache()
 	set(t, cache, "b", "bravo")
+
 	if err := cache.FTInitWithMap(data, -1, -1, 3); err == nil {
 		t.Error("expected an error for an existing key")
 	}
@@ -368,6 +413,7 @@ func TestFTSetMinWordLength(t *testing.T) {
 	if err := cache.FTSetMinWordLength(4); err != nil {
 		t.Fatal(err)
 	}
+
 	assertSearch(t, cache, hermes.SearchParams{Query: "apple", Limit: 10}, "id0")
 	assertSearch(t, cache, hermes.SearchParams{Query: "one", Limit: 10, Strict: true})
 
@@ -375,6 +421,7 @@ func TestFTSetMinWordLength(t *testing.T) {
 	if err := cache.FTSetMinWordLength(1); err != nil {
 		t.Fatal(err)
 	}
+
 	assertSearch(t, cache, hermes.SearchParams{Query: "an", Limit: 10, Strict: true}, "id0")
 	assertSearch(t, cache, hermes.SearchParams{Query: "one", Limit: 10, Strict: true}, "id1")
 
@@ -382,10 +429,13 @@ func TestFTSetMinWordLength(t *testing.T) {
 	if err := cache.FTSetMaxSize(5); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := cache.FTSetMinWordLength(4); err != nil {
 		t.Fatal(err)
 	}
+
 	set(t, cache, "c", "maple birch")
+
 	if err := cache.Set("d", map[string]any{"name": cache.WithFT("spruce")}); err == nil {
 		t.Error("expected the storage limit to be reached")
 	}
@@ -412,24 +462,31 @@ func TestClean(t *testing.T) {
 	if err := cache.FTClean(); err != nil {
 		t.Fatal(err)
 	}
+
 	assertSearch(t, cache, hermes.SearchParams{Query: "alpha", Limit: 10})
+
 	if !cache.Exists("id0") {
 		t.Error("FTClean removed the data")
 	}
+
 	cache.Clean()
+
 	if cache.Length() != 0 {
 		t.Error("Clean didn't remove the data")
 	}
+
 	set(t, cache, "id0", "bravo")
 	assertSearch(t, cache, hermes.SearchParams{Query: "bravo", Limit: 10}, "id0")
 }
 
 func TestFTStorageIsACopy(t *testing.T) {
 	cache := newCache(t, "shared alpha", "shared bravo")
+
 	storage, err := cache.FTStorage()
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	storage["shared"].([]int)[0] = 100
 	delete(storage, "alpha")
 	assertSearch(t, cache, hermes.SearchParams{Query: "alpha", Limit: 10}, "id0")
@@ -440,10 +497,12 @@ func TestFTStorageIsACopy(t *testing.T) {
 // twice returns the same results in the same order.
 func TestSearchOrder(t *testing.T) {
 	params := hermes.SearchParams{Query: "comp", Limit: 25}
+
 	first, err := loadDataset(t).Search(params)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	second, err := loadDataset(t).Search(params)
 	if err != nil || !reflect.DeepEqual(first, second) {
 		t.Errorf("results are different (%v)", err)
@@ -453,33 +512,63 @@ func TestSearchOrder(t *testing.T) {
 // TestSearchDataset compares the search results with checking every value in the dataset.
 func TestSearchDataset(t *testing.T) {
 	cache := loadDataset(t)
+
 	for _, query := range []string{"computer", "actuarial", "sci", "computer science", "of the", "at least 3b", "actuarial science"} {
-		want := map[string]bool{}
-		for _, key := range cache.Keys() {
-			for field, value := range cache.Get(key) {
-				// Only these are full-text fields. A one word query
-				// doesn't look at the other ones.
-				switch field {
-				case "name", "description", "title", "pre_requisites":
-				default:
-					if !strings.Contains(query, " ") {
-						continue
-					}
-				}
-				v, _ := value.(string)
-				if strings.Contains(strings.Join(strings.Fields(strings.ToLower(v)), " "), query) {
-					want[key] = true
-				}
-			}
-		}
+		want := countMatches(cache, query)
+
 		res, err := cache.Search(hermes.SearchParams{Query: query, Limit: cache.Length()})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(res) != len(want) || len(want) == 0 {
-			t.Errorf("Search(%q) returned %d results, want %d", query, len(res), len(want))
+
+		if len(res) != want || want == 0 {
+			t.Errorf("Search(%q) returned %d results, want %d", query, len(res), want)
 		}
 	}
+}
+
+// countMatches returns the number of entries that a query should find, without using the index.
+func countMatches(cache *hermes.Cache, query string) int {
+	matches := 0
+
+	for _, item := range cache.Values() {
+		if itemMatches(item, query) {
+			matches++
+		}
+	}
+
+	return matches
+}
+
+// itemMatches checks if any of the searchable fields in an entry contain a query.
+func itemMatches(item map[string]any, query string) bool {
+	// A one word query only looks at the full-text fields
+	isPhrase := strings.Contains(query, " ")
+
+	for field, value := range item {
+		if !isPhrase && !isFullTextField(field) {
+			continue
+		}
+
+		text, _ := value.(string)
+		normalized := strings.Join(strings.Fields(strings.ToLower(text)), " ")
+
+		if strings.Contains(normalized, query) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// isFullTextField checks if a field from the dataset is a full-text field.
+func isFullTextField(field string) bool {
+	switch field {
+	case "name", "description", "title", "pre_requisites":
+		return true
+	}
+
+	return false
 }
 
 // TestConcurrent uses every function at the same time. Run it using -race.
@@ -493,46 +582,25 @@ func TestConcurrent(t *testing.T) {
 	}
 
 	var wg sync.WaitGroup
+
 	for i := 0; i < 8; i++ {
-		wg.Add(1)
-		go func(worker int) {
-			defer wg.Done()
+		wg.Go(func() {
 			for j := 0; j < 50; j++ {
-				key := fmt.Sprintf("%d_%d", worker, j)
+				key := fmt.Sprintf("%d_%d", i, j)
 				_ = cache.Set(key, map[string]any{"id": key, "name": cache.WithFT("tristan simpson " + key)})
 				_ = cache.Set(key+"_shared", shared)
-				_, _ = cache.Search(hermes.SearchParams{Query: "tristan simpson", Limit: 10})
-				_, _ = cache.Search(hermes.SearchParams{Query: "simp", Limit: 10})
-				_, _ = cache.SearchOneWord(hermes.SearchParams{Query: "tristan", Limit: 10, Strict: true})
-				_, _ = cache.SearchValues(hermes.SearchParams{Query: "tristan", Limit: 10})
-				_, _ = cache.SearchWithKey(hermes.SearchParams{Query: "tristan", Key: "name", Limit: 10})
-				for _, value := range cache.Values() {
-					_ = fmt.Sprint(value["name"])
-				}
-				if storage, err := cache.FTStorage(); err == nil {
-					_ = fmt.Sprint(storage)
-				}
-				if info, err := cache.InfoForTesting(); err == nil {
-					_ = fmt.Sprint(info)
-				}
-				switch j {
-				case 10:
-					_ = cache.FTInit(-1, -1, 3)
-				case 20:
-					cache.FTSequenceIndices()
-				case 30:
-					_ = cache.FTSetMinWordLength(2 + worker%2)
-				case 40:
-					if worker == 0 {
-						cache.Clean()
-					}
-				}
+
+				searchAll(cache)
+				readAll(cache)
+				changeIndex(cache, i, j)
+
 				if j%2 == 0 {
 					cache.Delete(key)
 				}
 			}
-		}(i)
+		})
 	}
+
 	wg.Wait()
 
 	// Everything that's left can be found
@@ -540,13 +608,56 @@ func TestConcurrent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	want := 0
+
 	for _, value := range cache.Values() {
 		if strings.HasPrefix(fmt.Sprint(value["name"]), "tristan") {
 			want++
 		}
 	}
+
 	if len(res) != want {
 		t.Errorf("found %d entries, want %d", len(res), want)
+	}
+}
+
+// searchAll uses every search function. The results don't matter.
+func searchAll(cache *hermes.Cache) {
+	_, _ = cache.Search(hermes.SearchParams{Query: "tristan simpson", Limit: 10})
+	_, _ = cache.Search(hermes.SearchParams{Query: "simp", Limit: 10})
+	_, _ = cache.SearchOneWord(hermes.SearchParams{Query: "tristan", Limit: 10, Strict: true})
+	_, _ = cache.SearchValues(hermes.SearchParams{Query: "tristan", Limit: 10})
+	_, _ = cache.SearchWithKey(hermes.SearchParams{Query: "tristan", Key: "name", Limit: 10})
+}
+
+// readAll reads everything that the cache returns.
+func readAll(cache *hermes.Cache) {
+	for _, value := range cache.Values() {
+		_ = fmt.Sprint(value["name"])
+	}
+
+	if storage, err := cache.FTStorage(); err == nil {
+		_ = fmt.Sprint(storage)
+	}
+
+	if info, err := cache.InfoForTesting(); err == nil {
+		_ = fmt.Sprint(info)
+	}
+}
+
+// changeIndex changes the entire full-text index at some of the steps.
+func changeIndex(cache *hermes.Cache, worker int, step int) {
+	switch step {
+	case 10:
+		_ = cache.FTInit(-1, -1, 3)
+	case 20:
+		cache.FTSequenceIndices()
+	case 30:
+		_ = cache.FTSetMinWordLength(2 + worker%2)
+	case 40:
+		if worker == 0 {
+			cache.Clean()
+		}
 	}
 }
