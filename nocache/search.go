@@ -1,11 +1,24 @@
 package nocache
 
 import (
-	"strings"
+	"slices"
 
 	"github.com/realTristan/hermes/internal/ftindex"
-	utils "github.com/realTristan/hermes/utils"
 )
+
+// SearchParams is a struct that contains the search parameters for the Cache search methods.
+type SearchParams struct {
+	// The search query
+	Query string
+	// The limit of search results to return
+	Limit int
+	// A boolean to indicate whether the search should be strict or not
+	Strict bool
+	// A map containing the schema to search for
+	Schema map[string]bool
+	// Key to search in
+	Key string
+}
 
 // Search searches for all occurrences of the given query string in the FullText object's data.
 // The search result is limited to the specified number of entries.
@@ -22,76 +35,80 @@ import (
 //
 // The returned maps are the ones stored in the index. They must not be modified.
 func (ft *FullText) Search(sp SearchParams) ([]map[string]any, error) {
-	// Lowercase the query, and remove any extra whitespace
-	sp.Query = utils.NormalizeQuery(sp.Query)
+	var params ftindex.SearchParams = ftindex.SearchParams(sp)
 
-	if err := validateSearch(sp.Query, sp.Limit); err != nil {
+	if err := params.NormalizeWords(); err != nil {
 		return []map[string]any{}, err
 	}
 
-	// Lock the mutex
-	ft.mutex.RLock()
-	defer ft.mutex.RUnlock()
-
-	return ft.search(sp), nil
+	return ft.index.Search(&ft.store, params), nil
 }
 
-// search searches for all occurrences of the given query string in the FullText object's data.
-// The search result is limited to the specified number of entries.
+// SearchOneWord searches for a single query within the data using a full-text search approach.
+// The search result is limited to the specified number of entries, and can optionally be filtered to only include exact matches.
 // Parameters:
 //   - sp (SearchParams): A SearchParams struct containing the search parameters.
 //
 // Returns:
-//   - []map[string]any: A slice of maps where each map represents a data record that matches the given query.
-//     The keys of the map correspond to the column names of the data that were searched and returned in the result.
-func (ft *FullText) search(sp SearchParams) []map[string]any {
-	// If there's only one word, search for the words containing it
-	var words []string = strings.Split(sp.Query, " ")
-	if len(words) == 1 {
-		return ft.searchOneWord(sp)
+//   - []map[string]any: An array of maps representing the search results. Each map contains key-value pairs
+//     from the entry in the data that matched the search query. If no results are found, an empty array is returned.
+//   - error: An error object. If no error occurs, this will be nil.
+//
+// Note: The search is case-insensitive.
+func (ft *FullText) SearchOneWord(sp SearchParams) ([]map[string]any, error) {
+	var params ftindex.SearchParams = ftindex.SearchParams(sp)
+
+	if err := params.NormalizeWords(); err != nil {
+		return []map[string]any{}, err
 	}
 
-	// Check which of the entries contain the query
-	var result []map[string]any = []map[string]any{}
-
-	for _, i := range ft.candidates(words) {
-		if len(result) >= sp.Limit {
-			break
-		}
-
-		var item map[string]any = ft.data[i]
-		if ftindex.HasPhrase(item, sp.Query) {
-			result = append(result, item)
-		}
-	}
-
-	return result
+	return ft.index.SearchOneWord(&ft.store, params), nil
 }
 
-// candidates is a method of the FullText struct that returns the indices of the entries that could contain a query.
-// If the storage can't be used to find them, then it returns all of the entries.
-//
+// SearchValues searches for all occurrences of the given query string in the FullText object's data.
+// This checks every value in the data, and not only the full-text fields.
+// The search result is limited to the specified number of entries, and can optionally be filtered to only
+// include keys that match a given schema.
 // Parameters:
-//   - words ([]string): The query, split into at least two words.
+//   - sp (SearchParams): A SearchParams struct containing the search parameters.
 //
 // Returns:
-//   - []int: The indices, in ascending order. This slice must not be modified.
-func (ft *FullText) candidates(words []string) []int {
-	indices, found := ftindex.Candidates(ft.storage, words, ft.minWordLength)
-	if !found {
-		return ft.allIndices()
+//   - []map[string]any: An array of maps representing the search results. Each map contains key-value pairs
+//     from the entry in the data that matched the search query. If no results are found, an empty array is returned.
+//   - error: An error object. If no error occurs, this will be nil.
+//
+// Note: The search is case-insensitive.
+func (ft *FullText) SearchValues(sp SearchParams) ([]map[string]any, error) {
+	var params ftindex.SearchParams = ftindex.SearchParams(sp)
+
+	if err := params.NormalizeValue(); err != nil {
+		return []map[string]any{}, err
 	}
 
-	return indices
+	return ftindex.SearchValues(slices.Values(ft.store.items), params), nil
 }
 
-// allIndices is a method of the FullText struct that returns the indices of all the entries, in ascending order.
-func (ft *FullText) allIndices() []int {
-	var indices []int = make([]int, len(ft.data))
-
-	for i := range indices {
-		indices[i] = i
+// SearchWithKey searches for all records containing the given query in the specified key column with a limit of results to return.
+// The search result is limited to the specified number of entries.
+// Parameters:
+//   - query (string): The search query to use. This string will be searched for as a substring in the data value associated with the given key.
+//   - key (string): The name of the key in the data whose data value should be searched.
+//   - limit (int): The maximum number of search results to return. If the number of matching results exceeds this limit, the excess results will be ignored.
+//
+// Returns:
+//   - []map[string]any: A slice of maps where each map represents a data record that matches the given query.
+//     The keys of the map correspond to the column names of the data that were searched and returned in the result.
+//   - error: An error if the query, key or limit is invalid.
+func (ft *FullText) SearchWithKey(query string, key string, limit int) ([]map[string]any, error) {
+	var params ftindex.SearchParams = ftindex.SearchParams{
+		Query: query,
+		Limit: limit,
+		Key:   key,
 	}
 
-	return indices
+	if err := params.NormalizeKey(); err != nil {
+		return []map[string]any{}, err
+	}
+
+	return ftindex.SearchWithKey(slices.Values(ft.store.items), params), nil
 }

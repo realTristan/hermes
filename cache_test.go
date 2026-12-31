@@ -109,6 +109,16 @@ func TestSearch(t *testing.T) {
 	}
 }
 
+// TestSearchFirstWord checks that the first word of a phrase has to be a full word, no matter how
+// many entries contain the other words.
+func TestSearchFirstWord(t *testing.T) {
+	phrase := hermes.SearchParams{Query: "computer science club", Limit: 100}
+
+	assertSearch(t, newCache(t, "microcomputer science club", "computer"), phrase)
+	assertSearch(t, newCache(t, "microcomputer science club", "computer", "computer", "computer"), phrase)
+	assertSearch(t, newCache(t, "computer science club", "computer", "computer", "computer"), phrase, "id0")
+}
+
 func TestSearchInvalidParams(t *testing.T) {
 	cache := newCache(t, "tristan simpson")
 

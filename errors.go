@@ -2,13 +2,6 @@ package hermes
 
 import "errors"
 
-// Errors from invalid search parameters.
-var (
-	errInvalidKey   error = errors.New("invalid key")
-	errInvalidQuery error = errors.New("invalid query")
-	errInvalidLimit error = errors.New("invalid limit")
-)
-
 // Errors from using the full-text index before it was initialized. The messages are
 // all slightly different, and stay that way because clients could be checking them.
 var (

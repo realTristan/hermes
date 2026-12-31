@@ -36,9 +36,9 @@ func (wft *WFT) Value() string {
 // Returns:
 //   - A string representing the full-text value, or an empty string if the value is neither.
 func WFTGetValue(value any) string {
-	v, _ := wftGetValue(value)
+	text, _ := wftGetValue(value)
 
-	return v
+	return text
 }
 
 // WFTGetValueFromMap is a function that gets the full-text value from a map.
@@ -49,9 +49,9 @@ func WFTGetValue(value any) string {
 // Returns:
 //   - A string representing the full-text value, or an empty string if the value is not a map or does not contain the correct keys.
 func WFTGetValueFromMap(value any) string {
-	v, _ := ftindex.ValueFromMap(value)
+	text, _ := ftindex.Value(value)
 
-	return v
+	return text
 }
 
 // wftGetValue is the same as WFTGetValue, but it also returns whether the value is a
@@ -61,5 +61,5 @@ func wftGetValue(value any) (string, bool) {
 		return wft.value, true
 	}
 
-	return ftindex.ValueFromMap(value)
+	return ftindex.Value(value)
 }

@@ -1,15 +1,39 @@
 package hermes
 
 import (
-	"strings"
+	"maps"
 
 	"github.com/realTristan/hermes/internal/ftindex"
-	utils "github.com/realTristan/hermes/utils"
 )
+
+// SearchParams is a struct that contains the search parameters for the Cache search methods.
+type SearchParams struct {
+	// The search query
+	Query string
+	// The limit of search results to return
+	Limit int
+	// A boolean to indicate whether the search should be strict or not
+	Strict bool
+	// A map containing the schema to search for
+	Schema map[string]bool
+	// Key to search in
+	Key string
+}
+
+// defaultLimit is the limit of search results if none is provided.
+const defaultLimit int = 10
+
+// withDefaults is a method of the SearchParams struct that returns the parameters with the default limit if there is none.
+func (sp SearchParams) withDefaults() ftindex.SearchParams {
+	if sp.Limit == 0 {
+		sp.Limit = defaultLimit
+	}
+
+	return ftindex.SearchParams(sp)
+}
 
 // Search is a method of the Cache struct that searches for a query by splitting the query into separate words and returning the search results.
 // Parameters:
-//   - c (c *Cache): A pointer to the Cache struct
 //   - sp (SearchParams): A SearchParams struct containing the search parameters.
 //
 // Returns:
@@ -21,69 +45,84 @@ import (
 //
 // The returned maps are the ones stored in the cache. They must not be modified.
 func (c *Cache) Search(sp SearchParams) ([]map[string]any, error) {
-	// Lowercase the query, and remove any extra whitespace
-	sp.Query = utils.NormalizeQuery(sp.Query)
+	var params ftindex.SearchParams = sp.withDefaults()
 
-	if err := sp.validate(); err != nil {
+	if err := params.NormalizeWords(); err != nil {
 		return []map[string]any{}, err
 	}
 
-	// Lock the mutex
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()
 
-	// Check if the full-text is initialized
 	if c.ft == nil {
 		return []map[string]any{}, errSearchNotInitialized
 	}
 
-	return c.search(sp), nil
+	return c.ft.words.Search(&c.ft.records, params), nil
 }
 
-// search is a method of the Cache struct that searches for a query by splitting the query into separate words and returning the search results.
+// SearchOneWord searches for a single word in the FullText struct's data and returns a list of maps containing the search results.
 // Parameters:
-//   - c (c *Cache): A pointer to the Cache struct
 //   - sp (SearchParams): A SearchParams struct containing the search parameters.
 //
 // Returns:
-//   - []map[string]any: A slice of maps containing the search results.
-func (c *Cache) search(sp SearchParams) []map[string]any {
-	// If there's only one word, search for the words containing it
-	var words []string = strings.Split(sp.Query, " ")
-	if len(words) == 1 {
-		return c.searchOneWord(sp)
+//   - []map[string]any: A slice of maps where each map represents a data record that matches the given query.
+//     The keys of the map correspond to the column names of the data that were searched and returned in the result.
+//   - error: An error if the query or limit is invalid or if the full-text is not initialized.
+func (c *Cache) SearchOneWord(sp SearchParams) ([]map[string]any, error) {
+	var params ftindex.SearchParams = sp.withDefaults()
+
+	if err := params.NormalizeWords(); err != nil {
+		return []map[string]any{}, err
 	}
 
-	// Check which of the entries contain the query
-	var result []map[string]any = []map[string]any{}
+	c.mutex.RLock()
+	defer c.mutex.RUnlock()
 
-	for _, i := range c.ft.candidates(words) {
-		if len(result) >= sp.Limit {
-			break
-		}
-
-		var item map[string]any = c.data[c.ft.indices[i]]
-		if ftindex.HasPhrase(item, sp.Query) {
-			result = append(result, item)
-		}
+	if c.ft == nil {
+		return []map[string]any{}, errInfoNotInitialized
 	}
 
-	return result
+	return c.ft.words.SearchOneWord(&c.ft.records, params), nil
 }
 
-// candidates is a method of the FullText struct that returns the indices of the entries that could contain a query.
-// If the storage can't be used to find them, then it returns all of the entries.
-//
+// SearchValues searches for all records containing the given query in the specified schema with a limit of results to return.
 // Parameters:
-//   - words ([]string): The query, split into at least two words.
+//   - sp (SearchParams): A SearchParams struct containing the search parameters.
 //
 // Returns:
-//   - []int: The indices, in ascending order. This slice must not be modified.
-func (ft *FullText) candidates(words []string) []int {
-	indices, found := ftindex.Candidates(ft.storage, words, ft.minWordLength)
-	if !found {
-		return ft.sortedIndices()
+//   - []map[string]any: A slice of maps where each map represents a data record that matches the given query.
+//     The keys of the map correspond to the column names of the data that were searched and returned in the result.
+//   - error: An error if the query or limit is invalid
+func (c *Cache) SearchValues(sp SearchParams) ([]map[string]any, error) {
+	var params ftindex.SearchParams = sp.withDefaults()
+
+	if err := params.NormalizeValue(); err != nil {
+		return []map[string]any{}, err
 	}
 
-	return indices
+	c.mutex.RLock()
+	defer c.mutex.RUnlock()
+
+	return ftindex.SearchValues(maps.Values(c.data), params), nil
+}
+
+// SearchWithKey searches for all records containing the given query in the specified key column with a limit of results to return.
+// Parameters:
+//   - sp (SearchParams): A SearchParams struct containing the search parameters.
+//
+// Returns:
+//   - []map[string]any: A slice of maps containing the search results
+//   - error: An error if the key, query or limit is invalid
+func (c *Cache) SearchWithKey(sp SearchParams) ([]map[string]any, error) {
+	var params ftindex.SearchParams = sp.withDefaults()
+
+	if err := params.NormalizeKey(); err != nil {
+		return []map[string]any{}, err
+	}
+
+	c.mutex.RLock()
+	defer c.mutex.RUnlock()
+
+	return ftindex.SearchWithKey(maps.Values(c.data), params), nil
 }
