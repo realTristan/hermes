@@ -3,7 +3,7 @@ package utils
 import (
 	"strings"
 
-	"github.com/gofiber/websocket/v2"
+	"github.com/gofiber/contrib/websocket"
 )
 
 // IsCloseError is a function that checks if an error is a close error by converting
