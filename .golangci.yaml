@@ -42,7 +42,7 @@ linters:
         - -QF* # suggestions
   exclusions:
     rules:
-      - path: (^(testing|examples|nocache/examples)/|_test\.go$)
+      - path: (^(testing|examples|nocache/examples|internal/bench)/|_test\.go$)
         linters:
           - bodyclose
           - errcheck

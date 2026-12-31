@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	hermes "github.com/realTristan/hermes"
-	"github.com/realTristan/hermes/testing/bench"
+	"github.com/realTristan/hermes/internal/bench"
 	utils "github.com/realTristan/hermes/utils"
 )
 

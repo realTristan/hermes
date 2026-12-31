@@ -1,3 +1,4 @@
+// Package gzip compresses and decompresses values.
 package gzip
 
 import (
@@ -6,10 +7,10 @@ import (
 	"io"
 )
 
-// Compress is a function that compresses a string using gzip compression.
+// Compress is a function that compresses a value using gzip compression.
 //
 // Parameters:
-//   - v: A string representing the value to compress.
+//   - v: A byte slice representing the value to compress.
 //
 // Returns:
 //   - A byte slice representing the compressed value.
@@ -17,12 +18,13 @@ import (
 //
 // Example usage:
 //
-//	compressed, err := Compress("value") // compressed == []byte{...}, err == nil
+//	compressed, err := Compress([]byte("value")) // compressed == []byte{...}, err == nil
 func Compress(v []byte) ([]byte, error) {
 	var (
 		b      *bytes.Buffer = new(bytes.Buffer)
 		writer *gzip.Writer  = gzip.NewWriter(b)
 	)
+
 	if _, err := writer.Write(v); err != nil {
 		return nil, err
 	}

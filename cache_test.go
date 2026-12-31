@@ -467,6 +467,36 @@ func TestFTSequenceIndices(t *testing.T) {
 	assertSearch(t, cache, hermes.SearchParams{Query: "shared", Limit: 10}, "id0", "id3", "id4")
 }
 
+// TestCacheWithoutFullText checks the functions that don't need the full-text index.
+func TestCacheWithoutFullText(t *testing.T) {
+	cache := hermes.InitCache()
+	set(t, cache, "a", "first")
+	set(t, cache, "b", "second")
+
+	keys := cache.Keys()
+	sort.Strings(keys)
+
+	if want := []string{"a", "b"}; !reflect.DeepEqual(keys, want) || cache.Length() != len(want) {
+		t.Errorf("Keys() = %v, Length() = %d, want %v", keys, cache.Length(), want)
+	}
+
+	if got := ids(cache.Values()); !reflect.DeepEqual(got, keys) {
+		t.Errorf("Values() = %v", got)
+	}
+
+	entries := cache.Entries()
+	if len(entries) != len(keys) || !reflect.DeepEqual(entries["a"], cache.Get("a")) {
+		t.Errorf("Entries() = %v", entries)
+	}
+
+	// The map is a copy, so this doesn't change the cache
+	delete(entries, "a")
+
+	if !cache.Exists("a") || cache.Exists("c") || cache.Get("c") != nil {
+		t.Error("the wrong keys exist")
+	}
+}
+
 func TestClean(t *testing.T) {
 	cache := newCache(t, "alpha")
 	if err := cache.FTClean(); err != nil {

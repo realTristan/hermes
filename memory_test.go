@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	hermes "github.com/realTristan/hermes"
-	"github.com/realTristan/hermes/testing/bench"
+	"github.com/realTristan/hermes/internal/bench"
 )
 
 // BenchmarkMemory measures the memory that the dataset uses once it's loaded. The

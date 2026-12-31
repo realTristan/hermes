@@ -4,8 +4,8 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/realTristan/hermes/internal/bench"
 	hermes "github.com/realTristan/hermes/nocache"
-	"github.com/realTristan/hermes/testing/bench"
 	utils "github.com/realTristan/hermes/utils"
 )
 

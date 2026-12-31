@@ -3,10 +3,14 @@ package hermes_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"testing"
 
 	hermes "github.com/realTristan/hermes"
+	"github.com/realTristan/hermes/internal/bench"
+	utils "github.com/realTristan/hermes/utils"
 )
 
 const datasetPath = "testing/data/data_hash.json"
@@ -61,6 +65,24 @@ func BenchmarkSearchWithKey(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		if _, err := cache.SearchWithKey(hermes.SearchParams{Query: "computer", Key: "description", Limit: 100}); err != nil {
 			b.Fatal(err)
+		}
+	}
+}
+
+// BenchmarkScan searches without an index, to compare it with BenchmarkSearch.
+func BenchmarkScan(b *testing.B) {
+	data, err := utils.ReadJson[map[string]map[string]any](datasetPath)
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	items := slices.Collect(maps.Values(data))
+
+	b.ResetTimer()
+
+	for i := 0; i < b.N; i++ {
+		if bench.Scan(items, "computer") == 0 {
+			b.Fatal("no results")
 		}
 	}
 }

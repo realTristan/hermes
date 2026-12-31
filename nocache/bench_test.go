@@ -6,7 +6,9 @@ import (
 	"os"
 	"testing"
 
+	"github.com/realTristan/hermes/internal/bench"
 	hermes "github.com/realTristan/hermes/nocache"
+	utils "github.com/realTristan/hermes/utils"
 )
 
 const datasetPath = "../testing/data/data_array.json"
@@ -50,6 +52,22 @@ func BenchmarkSearchNoMatch(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		if _, err := ft.Search(hermes.SearchParams{Query: "zzzz", Limit: 100}); err != nil {
 			b.Fatal(err)
+		}
+	}
+}
+
+// BenchmarkScan searches without an index, to compare it with BenchmarkSearch.
+func BenchmarkScan(b *testing.B) {
+	items, err := utils.ReadJson[[]map[string]any](datasetPath)
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	b.ResetTimer()
+
+	for i := 0; i < b.N; i++ {
+		if bench.Scan(items, "computer") == 0 {
+			b.Fatal("no results")
 		}
 	}
 }
