@@ -36,11 +36,27 @@ class Cache:
 
     # Send a request and get the response as a string
     def _request_raw(self, request: dict[str, typing.Any]) -> str:
+        message: str = json.dumps(request)
+
         with self.lock:
-            self.ws.send(json.dumps(request))
+            response: str = self._exchange(message)
+
+        # The server never sends an empty response, so this means that it closed the connection
+        if not response:
+            raise ConnectionError("the server closed the connection")
+
+        return response
+
+    # Send a message and wait for the response. The connection is closed if that's interrupted,
+    # because the next request would otherwise get this response instead of its own
+    def _exchange(self, message: str) -> str:
+        try:
+            self.ws.send(message)
 
             return self.ws.recv()
-
+        except BaseException:
+            self.ws.close()
+            raise
     # Send a request and get the decoded response
     def _request(self, request: dict[str, typing.Any]) -> typing.Any:
         return json.loads(self._request_raw(request))
