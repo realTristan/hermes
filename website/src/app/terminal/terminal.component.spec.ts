@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { TerminalComponent } from './terminal.component';
+import { WindowComponent } from '../window/window.component';
 
 describe('TerminalComponent', () => {
   let component: TerminalComponent;
@@ -8,7 +9,7 @@ describe('TerminalComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      declarations: [TerminalComponent]
+      declarations: [TerminalComponent, WindowComponent],
     });
     fixture = TestBed.createComponent(TerminalComponent);
     component = fixture.componentInstance;

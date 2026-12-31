@@ -6,7 +6,7 @@ You need [Node.js](https://nodejs.org) 22.22.3+, 24.15+, or 26+.
 npm ci
 npm start
 ```
-Then open http://localhost:4200. Use `npm run build` to build it into dist/hermescloud, and `npm test` to run the tests.
+Then open http://localhost:4200. Use `npm run build` to build it into dist/hermescloud, `npm test` to run the tests, and `npm run lint` to check the code style (`npm run format` fixes most of it).
 
 `npm run deploy` builds it and publishes it to https://realtristan.github.io/hermes.
 

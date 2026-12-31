@@ -1,16 +1,15 @@
 <nav class="flex flex-col md:flex-row md:items-center m-4">
-    <div class="flex items-center">
-        <img src="assets/images/logo.png" alt="" width="48" height="48" class="w-12 h-12 m-4 mr-1">
-        <span class="m-5 font-black text-4xl">Hermes</span>
-    </div>
-    <!-- Spacer -->
-    <div class="flex-1"></div>
+  <div class="flex items-center">
+    <img src="assets/images/logo.png" alt="" width="48" height="48" class="w-12 h-12 m-4 mr-1" />
+    <span class="m-5 font-black text-4xl">Hermes</span>
+  </div>
+  <!-- Spacer -->
+  <div class="flex-1"></div>
 
-    <!-- Buttons -->
-    <div class="flex px-1 md:px-0 md:gap-2 lg:gap-8">
-        <app-navbar-button text="Documentation" href="https://github.com/realTristan/hermes#readme"></app-navbar-button>
-        <app-navbar-button text="Install" href="#install"></app-navbar-button>
-        <app-navbar-button text="Cloud" href="#cloud"></app-navbar-button>
-        <app-navbar-button text="GitHub" href="#github"></app-navbar-button>
-    </div>
+  <!-- Buttons -->
+  <div class="flex px-1 md:px-0 md:gap-2 lg:gap-8">
+    @for (link of links; track link.href) {
+      <app-navbar-button [text]="link.text" [href]="link.href"></app-navbar-button>
+    }
+  </div>
 </nav>
