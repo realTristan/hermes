@@ -35,7 +35,7 @@ print(cache.ft_search("tristan", False, 100, {"name": True}))
 # What is Hermes?
 Hermes is an extremely fast full-text search algorithm and caching system written in Go. It's designed for API implementations which can be used by wrappers in other languages.
 Hermes has two notable algorithms. The first being the with-cache algorithm. When using the with-cache algorithm, you can set, get, store, etc. keys and values into the cache. The second
-being a no-cache algorithm that reads data from a map, or json file, and uses and array to store the data. Both of these algorithms provide full-text search query times from 10µs to 300µs.
+being a no-cache algorithm that reads data from a map, or json file, and uses and array to store the data. Both of these algorithms provide full-text search query times from 1µs to 300µs.
 
 # Example of NoCache
 If you want to use only the full-text-search features, then import hermes/nocache. Load the data using a .json file or array of maps. No Cache is much faster than the With-Cache algorithm, but you can't update the data.
@@ -78,9 +78,10 @@ func main() {
 Dataset Map Entries: 4,115
 Dataset Total Words: 208,092
 Dataset Map Size: ≈ 2.3MB
+CPU: Intel Xeon @ 2.30GHz, median of 10 runs
 
-Query: Computer, Limit: 100, Strict: False => 36.5µs
-Query: Computer, Limit: 100, Strict: True => 12.102µs
+Query: Computer, Limit: 100, Strict: False => 9.5µs
+Query: Computer, Limit: 100, Strict: True => 1.1µs
 ```
 
 ### data.json
@@ -146,9 +147,10 @@ func main() {
 Dataset Map Entries: 4,115
 Dataset Total Words: 208,092
 Dataset Map Size: ≈ 2.3MB
+CPU: Intel Xeon @ 2.30GHz, median of 10 runs
 
-Query: Computer, Limit: 100, Strict: False => 263.7µs
-Query: Computer, Limit: 100, Strict: True => 40.84µs
+Query: Computer, Limit: 100, Strict: False => 15.7µs
+Query: Computer, Limit: 100, Strict: True => 4.7µs
 ```
 
 ### data.json
