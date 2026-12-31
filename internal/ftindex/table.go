@@ -101,3 +101,38 @@ func (t *Table) place(hash uint64, position uint32) {
 
 	t.slots[slot] = position + 1
 }
+
+// Remove is a method of the Table struct that removes an element.
+// Parameters:
+//   - hash (uint64): The hash of the element.
+//   - position (uint32): The position of the element. It has to be in the table.
+//   - hashAt (func(position uint32) uint64): Returns the hash of another element.
+//
+// Returns:
+//   - None
+func (t *Table) Remove(hash uint64, position uint32, hashAt func(position uint32) uint64) {
+	var (
+		mask uint64 = uint64(len(t.slots) - 1) //nolint:gosec // it always has slots
+		gap  uint64 = hash & mask
+	)
+
+	for t.slots[gap] != position+1 {
+		gap = (gap + 1) & mask
+	}
+
+	// Looking for an element stops at an empty slot, so the ones after the gap have
+	// to move into it, unless that would put them before their first slot
+	for slot := (gap + 1) & mask; t.slots[slot] != 0; slot = (slot + 1) & mask {
+		var first uint64 = hashAt(t.slots[slot]-1) & mask
+
+		if (slot-first)&mask < (slot-gap)&mask {
+			continue
+		}
+
+		t.slots[gap] = t.slots[slot]
+		gap = slot
+	}
+
+	t.slots[gap] = 0
+	t.used--
+}

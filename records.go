@@ -83,7 +83,7 @@ func (l *recordList) IDs() []uint32 {
 // find returns the id of a cache key, or false if it isn't in the list.
 func (l *recordList) find(key string) (uint32, bool) {
 	return l.table.Find(maphash.String(l.seed, key), func(id uint32) bool {
-		return !l.items[id].isDeleted() && l.items[id].key == key
+		return l.items[id].key == key
 	})
 }
 
@@ -105,6 +105,7 @@ func (l *recordList) hashAt(id uint32) uint64 {
 
 // delete deletes a record. The ids of the other records don't change.
 func (l *recordList) delete(id uint32) {
+	l.table.Remove(l.hashAt(id), id, l.hashAt)
 	l.items[id] = record{}
 	l.length--
 }
