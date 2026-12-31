@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"time"
@@ -29,13 +30,13 @@ const (
 func main() {
 	// Verify that the user is trying to serve the cache
 	if !isServeCommand(os.Args) {
-		panic(usageMessage)
+		exitWithUsage()
 	}
 
 	// Get the arg data
 	args, err := utils.GetArgData(os.Args)
 	if err != nil || args.Port() == nil {
-		panic(usageMessage)
+		exitWithUsage()
 	}
 
 	// Initialize the cache and the app
@@ -48,6 +49,12 @@ func main() {
 
 	// Listen on the host and port
 	log.Fatal(app.Listen(args.Address()))
+}
+
+// Print how to use the command, and stop the program
+func exitWithUsage() {
+	fmt.Fprintln(os.Stderr, usageMessage)
+	os.Exit(1)
 }
 
 // Check if the arguments start with the serve command
